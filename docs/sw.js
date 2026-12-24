@@ -1,5 +1,5 @@
 // Lets the site open like a phone app and work offline. Network first, so updates show up right away.
-const CACHE = 'bbd-web-20261225-my16t4kw';
+const CACHE = 'bbd-web-20261225-my17pxzi';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'guard.js', 'local-api.js', 'deals.json', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

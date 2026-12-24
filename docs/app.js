@@ -352,6 +352,7 @@ function go(screen) {
 let lastScreen = null;
 function render() {
   const s = state.screen;
+  if (window.skyRedraw) window.skyRedraw();
   $('.top').hidden = s === 'welcome';
   $('.tabs').hidden = !state.plan || s === 'welcome';
   document.body.classList.toggle('has-tabs', !$('.tabs').hidden);
@@ -616,7 +617,6 @@ function plan() {
       <div class="row"><span><b>${usd(got)}</b> received</span><span>${nextPay ? `Next payout <b>${esc(rowDeal(nextPay.r).institution)}</b> ~${fmt(nextPay.date)}` : 'All paid out'}</span></div>
       <div class="actions"><button class="btn small" data-go="banks">Change my answers</button><button class="btn small" data-go="ics">Add to my calendar</button></div>
     </section>
-    ${rankPanel()}
     ${waterfall(p)}
     <div class="grid2">
       <section class="panel" aria-label="Payouts by month">
@@ -1165,55 +1165,7 @@ document.addEventListener('change', async (e) => {
     render();
   } catch (err) { toast('Could not load that file: ' + (err.message || 'not a deals file')); }
 });
-// ---------- ranks and badges ----------
-// 25 XP for each step you tick, plus 1 XP for every dollar of bonus received.
-const RANKS = [[0, 'Cadet'], [100, 'Navigator'], [400, 'Pilot'], [1000, 'Captain'], [2500, 'Commander'], [5000, 'Admiral']];
-function xp() {
-  const steps = Object.values(state.progress).reduce((t, st) => t + st.filter(Boolean).length, 0);
-  return steps * 25 + Object.values(state.received).reduce((t, x) => t + (x.amount || 0), 0);
-}
-function rankOf(v) {
-  let i = 0; while (i + 1 < RANKS.length && v >= RANKS[i + 1][0]) i++;
-  return { i, name: RANKS[i][1], from: RANKS[i][0], next: RANKS[i + 1] || null };
-}
-function badges() {
-  const st = Object.values(state.progress), rec = Object.entries(state.received);
-  const got = rec.reduce((t, [, x]) => t + (x.amount || 0), 0);
-  const opened = st.filter((x) => x[0]).length;
-  const recKinds = {}; for (const [k] of rec) { const d = dealByKey(k); if (d) (recKinds[norm(d.institution)] = recKinds[norm(d.institution)] || new Set()).add(reqType(d) === 'new_money' ? 's' : 'c'); }
-  const p = state.plan, qs = p ? quarterRows(p) : [];
-  return [
-    ['Liftoff', 'Open your first account', opened >= 1],
-    ['Paycheck split', 'Set up your first direct deposit', st.some((x) => x[1])],
-    ['First payout', 'Receive your first bonus', rec.length >= 1],
-    ['Four figures', 'Receive $1,000 in bonuses', got >= 1000],
-    ['Fleet', 'Open 5 accounts', opened >= 5],
-    ['Quarter cleared', 'Get paid by every bank in one quarter', qs.some(([, rows]) => rows.filter((r) => !r.spec).length && rows.filter((r) => !r.spec).every((r) => state.received[r.key]))],
-    ['Double dip', 'Get a checking and a savings bonus at one bank', Object.values(recKinds).some((x) => x.size === 2)],
-  ].map(([name, how, on]) => ({ name, how, on: !!on }));
-}
-function rankPanel() {
-  const v = xp(), r = rankOf(v), b = badges(), on = b.filter((x) => x.on).length;
-  const pct = r.next ? Math.round(((v - r.from) / (r.next[0] - r.from)) * 100) : 100;
-  return `<section class="panel rank" aria-label="Rank and badges">
-    <div class="rank-top"><div class="rank-name"><span class="rank-icon" aria-hidden="true">${'★'.repeat(r.i + 1)}</span><b>${r.name}</b><small>${v.toLocaleString('en-US')} XP</small></div>
-      <small>${r.next ? `${(r.next[0] - v).toLocaleString('en-US')} XP to ${r.next[1]}` : 'Top rank'}</small></div>
-    <div class="xp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to next rank"><i style="width:${pct}%"></i></div>
-    <ul class="badges" aria-label="Badges, ${on} of ${b.length}">${b.map((x) => `<li class="${x.on ? 'on' : ''}" title="${esc(x.how)}"><span aria-hidden="true">${x.on ? '✦' : '·'}</span>${esc(x.name)}</li>`).join('')}</ul>
-    <small class="xp-how">25 XP per step, plus 1 XP per dollar received.</small>
-  </section>`;
-}
-// After a change: announce a new rank or badge.
-function gameNews(beforeXP, beforeBadges) {
-  const now = rankOf(xp()), was = rankOf(beforeXP);
-  const fresh = badges().filter((x, i) => x.on && !beforeBadges[i].on);
-  if (now.i > was.i) { celebrate(); return `Rank up: ${now.name}`; }
-  if (fresh.length) return `Badge unlocked: ${fresh.map((x) => x.name).join(', ')}`;
-  return '';
-}
-
 function toggleStep(k, i, quiet) {
-  const xp0 = xp(), b0 = badges();
   const before = { p: state.progress[k] ? state.progress[k].slice() : null, r: state.received[k] ? { ...state.received[k] } : null };
   const st = state.progress[k] = prog(k).slice();
   st[i] = st[i] ? null : todayISO();
@@ -1231,9 +1183,8 @@ function toggleStep(k, i, quiet) {
     if (before.r) state.received[k] = before.r; else delete state.received[k];
     save(); const yy = window.scrollY; render(); window.scrollTo(0, yy);
   } };
-  const news = st[i] ? gameNews(xp0, b0) : '';
-  if (st[i] && i === 3) { celebrate(); toast(`+${usd(d.bonus_amount)} from ${d.institution}${news ? ' · ' + news : ''}`, undo); }
-  else if (st[i]) toast(`${stepsFor(d)[i]}: ${d.institution} · +25 XP${news ? ' · ' + news : ''}`, undo);
+  if (st[i] && i === 3) { celebrate(); toast(`+${usd(d.bonus_amount)} from ${d.institution}. Logged in Received.`, undo); }
+  else if (st[i]) toast(`${stepsFor(d)[i]}: ${d.institution} ✓`, undo);
   else toast(`Unmarked ${stepsFor(d)[i]} for ${d.institution}`, undo);
 }
 // Clears every step (and the received bonus) for one bank, with Undo.
@@ -1411,7 +1362,7 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
       g.fillStyle = s.c; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.283); g.fill();
     }
     g.globalAlpha = 1;
-    if (sys) {
+    if (sys && ['intro', 'welcome'].includes(state.screen)) {
       const T = still ? 0 : t, R = sys.sun;
       const pos = sys.planets.map((pl) => { const ang = pl.p + (T / pl.per) * 6.283; return { pl, x: Math.cos(ang) * pl.r, y: Math.sin(ang) * pl.r * sys.flat }; });
       const planet = ({ pl, x, y }) => {
@@ -1465,6 +1416,7 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
     draw(t);
   }
   addEventListener('resize', size);
+  window.skyRedraw = () => draw(performance.now());
   document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden && !still) raf = requestAnimationFrame(loop); });
   size();
   if (!still) raf = requestAnimationFrame(loop);

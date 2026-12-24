@@ -399,7 +399,6 @@ body { background: radial-gradient(1200px 600px at 80% -10%, rgba(80, 110, 200, 
 #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .av { color: hsl(var(--h) 70% 82%); background: hsl(var(--h) 30% 18%); }
 .amount, .bonus, .stat span, .big-number span, .money-input input { font-variant-numeric: tabular-nums; letter-spacing: -0.045em; }
-.rank-name small, .xp-how { font-family: var(--mono); }
 .summary { background: linear-gradient(160deg, rgba(30, 42, 72, .85), rgba(10, 14, 26, .9)); border: 1px solid rgba(143, 179, 255, .18); box-shadow: var(--shadow-lg); }
 .summary::after { background: radial-gradient(closest-side, rgba(143, 179, 255, .14), transparent); }
 .summary .amount { color: #fff; }
@@ -422,18 +421,6 @@ body { background: radial-gradient(1200px 600px at 80% -10%, rgba(80, 110, 200, 
 .step.on .tick { color: var(--accent-ink); }
 .has-bonus, .g-pay, .lg-pay { color: #05070d; }
 
-/* rank + badges */
-.rank-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.rank-name { display: flex; align-items: baseline; gap: 10px; }
-.rank-name b { font-size: 1.1rem; letter-spacing: .02em; }
-.rank-name small, .rank-top > small, .xp-how { color: var(--muted); font-size: .8rem; }
-.rank-icon { color: var(--gold); letter-spacing: 2px; font-size: .85rem; }
-.xp { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .07); margin: 10px 0 12px; overflow: hidden; }
-.xp i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--gold)); transition: width .8s cubic-bezier(.2, .8, .2, 1); }
-.badges { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 6px; }
-.badges li { font-size: .76rem; font-weight: 700; padding: 4px 10px 4px 8px; border-radius: 999px; border: 1px dashed var(--line); color: var(--faint); display: flex; gap: 6px; align-items: center; }
-.badges li.on { border: 1px solid rgba(246, 196, 83, .45); color: var(--gold); background: var(--gold-soft); }
-.badges li span { width: 10px; text-align: center; }
 .g-name { background: #0c1120; } .g-grid .g-name { background: transparent; }
 
 /* top pick + invite link */
