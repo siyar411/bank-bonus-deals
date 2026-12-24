@@ -1,6 +1,6 @@
 // Lets the app open like a phone app and show the last loaded screens when offline.
 // Data always comes fresh from the server when online.
-const CACHE = 'bbd-v10';
+const CACHE = 'bbd-v11';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/guard.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

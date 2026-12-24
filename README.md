@@ -1,4 +1,4 @@
-# Bank Bonus Deals
+# Stash Galaxy
 
 A shared board of personal bank account bonuses and no-annual-fee personal credit card bonuses,
 plus a private tracker for each person.

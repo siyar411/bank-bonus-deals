@@ -382,7 +382,7 @@ const me = () => (state.people.find((p) => p.id === state.person) || { name: 'Me
 function welcome() {
   return `<div class="hero">
     <div class="logo-pop"><img src="/icons/icon-512.png" alt="" width="96" height="96"></div>
-    <h1 class="fade-up">${state.plan ? `Welcome back${me() !== 'Me' ? ', ' + esc(me()) : ''}` : 'Welcome to Bank Bonus Deals'}</h1>
+    <h1 class="fade-up">${state.plan ? `Welcome back${me() !== 'Me' ? ', ' + esc(me()) : ''}` : 'Welcome to Stash Galaxy'}</h1>
     <p class="fade-up delay">${state.plan ? 'Picking up where you left off.' : 'Your step-by-step plan for bank sign-up bonuses.'}</p>
   </div>`;
 }
@@ -1309,7 +1309,7 @@ function exportBackup() {
 async function restoreBackup(file) {
   try {
     const j = JSON.parse(await file.text());
-    if (j.app !== 'bank-bonus-deals' || !j.profile) throw new Error('That is not a Bank Bonus Deals backup.');
+    if (j.app !== 'bank-bonus-deals' || !j.profile) throw new Error('That is not a Stash Galaxy backup.');
     if (!confirm(`Load this backup (from ${j.saved || 'unknown date'}) into ${me()}'s plan? It replaces what's there now.`)) return;
     const r = await fetch(api('/api/profile'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j.profile) });
     if (!r.ok) throw new Error((await r.json()).error);
@@ -1371,7 +1371,8 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
 (function sky() {
   const c = document.createElement('canvas'); c.id = 'sky'; c.setAttribute('aria-hidden', 'true'); document.body.prepend(c);
   const g = c.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W, H, dpr, sys = null, stars = [], shoot = null, nextShoot = performance.now() + 4000, last = 0, raf = 0;
+  const dog = new Image(), pup = new Image(); dog.src = 'icons/dog.png'; pup.src = 'icons/dog-small.png';
+  let W, H, dpr, sys = null, stars = [], shoots = [], nextShoot = performance.now() + 1200, last = 0, raf = 0;
   function size() {
     dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
     c.width = W * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1382,8 +1383,8 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
         a: big ? Math.random() * 0.5 + 0.35 : Math.random() * 0.35 + 0.12, s: Math.random() * 0.0015 + 0.0004, p: Math.random() * 6.28,
         c: big && Math.random() < 0.25 ? (Math.random() < 0.5 ? '#ffe7b8' : '#c9d8ff') : '#dbe4ff' }; });
     // A small solar system tucked into the top corner. Planets take minutes to go round.
-    const unit = Math.min(W, H) * (W < 700 ? 0.16 : 0.13);
-    sys = { x: W * (W < 700 ? 0.8 : 0.86), y: H * (W < 700 ? 0.17 : 0.13), tilt: -0.32, flat: 0.36, planets: [
+    const unit = Math.min(W, H) * (W < 700 ? 0.2 : 0.17);
+    sys = { x: W * (W < 700 ? 0.74 : 0.8), y: H * (W < 700 ? 0.2 : 0.22), sun: W < 700 ? 22 : 30, tilt: -0.32, flat: 0.36, planets: [
       { r: unit * 0.9, size: 1.8, col: '#b8c4d9', per: 70e3, p: 1.2 },
       { r: unit * 1.45, size: 2.8, col: '#e9b87a', per: 140e3, p: 4.1 },
       { r: unit * 2.1, size: 3.2, col: '#8fb3ff', per: 230e3, p: 2.3 },
@@ -1399,45 +1400,53 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
     }
     g.globalAlpha = 1;
     if (sys) {
-      const T = still ? 0 : t;
-      g.save(); g.translate(sys.x, sys.y); g.rotate(sys.tilt);
-      // orbits
-      g.strokeStyle = 'rgba(143,179,255,0.09)'; g.lineWidth = 1;
-      for (const pl of sys.planets) { g.beginPath(); g.ellipse(0, 0, pl.r, pl.r * sys.flat, 0, 0, 6.283); g.stroke(); }
-      // sun
-      const glow = g.createRadialGradient(0, 0, 0, 0, 0, 70);
-      glow.addColorStop(0, 'rgba(255,214,140,0.55)'); glow.addColorStop(0.18, 'rgba(255,190,110,0.22)'); glow.addColorStop(1, 'rgba(255,170,90,0)');
-      g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 70, 0, 6.283); g.fill();
-      g.fillStyle = 'rgba(255,226,170,0.9)'; g.beginPath(); g.arc(0, 0, 6, 0, 6.283); g.fill();
-      // planets (dimmer on the far side of the sun)
-      for (const pl of sys.planets) {
-        const ang = pl.p + (T / pl.per) * 6.283, x = Math.cos(ang) * pl.r, y = Math.sin(ang) * pl.r * sys.flat;
-        g.globalAlpha = y < 0 ? 0.45 : 0.8;
+      const T = still ? 0 : t, R = sys.sun;
+      const pos = sys.planets.map((pl) => { const ang = pl.p + (T / pl.per) * 6.283; return { pl, x: Math.cos(ang) * pl.r, y: Math.sin(ang) * pl.r * sys.flat }; });
+      const planet = ({ pl, x, y }) => {
+        g.globalAlpha = y < 0 ? 0.5 : 0.85;
         if (pl.ring) { g.strokeStyle = 'rgba(217,196,154,0.55)'; g.lineWidth = 1; g.beginPath(); g.ellipse(x, y, pl.size * 2.1, pl.size * 0.7, 0, 0, 6.283); g.stroke(); }
-        g.fillStyle = pl.col; g.beginPath(); g.arc(x, y, pl.size, 0, 6.283); g.fill();
-      }
-      g.globalAlpha = 1; g.restore();
+        g.fillStyle = pl.col; g.beginPath(); g.arc(x, y, pl.size, 0, 6.283); g.fill(); g.globalAlpha = 1;
+      };
+      g.save(); g.translate(sys.x, sys.y); g.rotate(sys.tilt);
+      g.strokeStyle = 'rgba(143,179,255,0.1)'; g.lineWidth = 1;
+      for (const pl of sys.planets) { g.beginPath(); g.ellipse(0, 0, pl.r, pl.r * sys.flat, 0, 0, 6.283); g.stroke(); }
+      pos.filter((q) => q.y < 0).forEach(planet); // behind the sun
+      g.restore();
+      // the sun: a warm glow with the dog in the middle
+      g.save(); g.translate(sys.x, sys.y);
+      const pulse = still ? 1 : 1 + 0.04 * Math.sin(t / 1400);
+      const glow = g.createRadialGradient(0, 0, R * 0.8, 0, 0, R * 3.2 * pulse);
+      glow.addColorStop(0, 'rgba(255,205,120,0.45)'); glow.addColorStop(0.35, 'rgba(255,180,90,0.16)'); glow.addColorStop(1, 'rgba(255,170,90,0)');
+      g.fillStyle = glow; g.beginPath(); g.arc(0, 0, R * 3.2 * pulse, 0, 6.283); g.fill();
+      if (dog.complete && dog.naturalWidth) { g.globalAlpha = 0.92; g.drawImage(dog, -R, -R, R * 2, R * 2); g.globalAlpha = 1; }
+      else { g.fillStyle = 'rgba(255,226,170,0.9)'; g.beginPath(); g.arc(0, 0, R * 0.4, 0, 6.283); g.fill(); }
+      g.strokeStyle = 'rgba(255,214,140,0.7)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, R + 1, 0, 6.283); g.stroke();
+      g.rotate(sys.tilt); pos.filter((q) => q.y >= 0).forEach(planet); // in front of the sun
+      g.restore();
     }
-    if (shoot) {
-      const k = (t - shoot.t0) / shoot.d;
-      if (k >= 1) shoot = null;
-      else {
-        const x = shoot.x + shoot.vx * k, y = shoot.y + shoot.vy * k, len = 110;
-        const tx = x - (shoot.vx / shoot.m) * len, ty = y - (shoot.vy / shoot.m) * len;
-        const grad = g.createLinearGradient(x, y, tx, ty);
-        const a = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
-        grad.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); grad.addColorStop(1, 'rgba(143,179,255,0)');
-        g.strokeStyle = grad; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke();
+    for (const sh of shoots) {
+      const k = (t - sh.t0) / sh.d; if (k >= 1) continue;
+      const x = sh.x + sh.vx * k, y = sh.y + sh.vy * k, len = 120;
+      const tx = x - (sh.vx / sh.m) * len, ty = y - (sh.vy / sh.m) * len;
+      const a = k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88;
+      const grad = g.createLinearGradient(x, y, tx, ty);
+      grad.addColorStop(0, `rgba(255,236,200,${0.85 * a})`); grad.addColorStop(1, 'rgba(143,179,255,0)');
+      g.strokeStyle = grad; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke();
+      if (pup.complete && pup.naturalWidth) {
+        const r = sh.r; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(sh.spin * k);
+        g.drawImage(pup, -r, -r, r * 2, r * 2); g.restore(); g.globalAlpha = 1;
       }
     }
   }
   function loop(t) {
     raf = requestAnimationFrame(loop);
     if (t - last < 33) return; last = t; // about 30 frames a second is plenty
-    if (!shoot && t > nextShoot) {
-      const vx = -(260 + Math.random() * 220), vy = 140 + Math.random() * 120;
-      shoot = { x: W * (0.45 + Math.random() * 0.55), y: H * Math.random() * 0.4, vx, vy, m: Math.hypot(vx, vy), t0: t, d: 900 + Math.random() * 500 };
-      nextShoot = t + 7000 + Math.random() * 9000;
+    shoots = shoots.filter((sh) => t - sh.t0 < sh.d);
+    if (t > nextShoot && shoots.length < 3) {
+      const vx = -(320 + Math.random() * 300), vy = 160 + Math.random() * 160;
+      shoots.push({ x: W * (0.3 + Math.random() * 0.75), y: H * Math.random() * 0.55, vx, vy, m: Math.hypot(vx, vy), t0: t,
+        d: 1300 + Math.random() * 700, r: 9 + Math.random() * 4, spin: (Math.random() - 0.5) * 2 });
+      nextShoot = t + 2200 + Math.random() * 3500;
     }
     draw(t);
   }

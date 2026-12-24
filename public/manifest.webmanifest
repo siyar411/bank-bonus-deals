@@ -1,6 +1,6 @@
 {
-  "name": "Bank Bonus Deals",
-  "short_name": "Bonus Deals",
+  "name": "Stash Galaxy",
+  "short_name": "Stash Galaxy",
   "description": "Bank account and no-annual-fee card bonuses, plus your own private tracker.",
   "start_url": "/",
   "scope": "/",

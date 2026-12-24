@@ -110,7 +110,7 @@ function cleanDeal(b) {
 // Every deal goes through the same checks as one typed in; one bad deal rejects the file.
 function cleanDealList(j) {
   const version = Number(j && j.version);
-  if (!Number.isFinite(version) || version <= 0) throw new BadRequest('This is not a Bank Bonus Deals update file (no version)');
+  if (!Number.isFinite(version) || version <= 0) throw new BadRequest('This is not a Stash Galaxy update file (no version)');
   if (!Array.isArray(j.deals) || !j.deals.length) throw new BadRequest('The update file has no deals');
   const deals = j.deals.map((d, i) => {
     try { return cleanDeal(d); } catch (e) { throw new BadRequest(`Deal ${i + 1} (${(d && d.institution) || '?'}): ${e.message}`); }
@@ -358,6 +358,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
-  server.listen(PORT, HOST, () => console.log(`Bank Bonus Deals is running: open http://localhost:${PORT}`));
+  server.listen(PORT, HOST, () => console.log(`Stash Galaxy is running: open http://localhost:${PORT}`));
 }
 module.exports = { server };

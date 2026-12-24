@@ -12,7 +12,7 @@ SHA_ARM64="61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515"
 SHA_X64="e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32"
 
 echo ""
-echo "  Bank Bonus Deals"
+echo "  Stash Galaxy"
 echo "  ----------------"
 
 # Already running? Just open it.
