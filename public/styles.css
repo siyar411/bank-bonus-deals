@@ -461,3 +461,34 @@ body { background: radial-gradient(1200px 600px at 80% -10%, rgba(80, 110, 200, 
 .w-skip { position: fixed; top: max(4px, env(safe-area-inset-top)); right: 10px; z-index: 31; background: none; border: 0; color: var(--muted); font-weight: 700; padding: 8px 10px; cursor: pointer; }
 .w-end .btn { margin-top: 18px; }
 @media (prefers-reduced-motion: reduce) { .w-hint { animation: none; } }
+
+/* bigger text */
+html { font-size: 18px; }
+body { font-size: 18px; }
+/* collapsible sections */
+details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; margin: 0; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary h3 { margin: 0; flex: 1; }
+details.fold > summary::after { content: '›'; font-size: 1.4rem; color: var(--muted); transform: rotate(90deg); transition: transform .2s; }
+details.fold:not([open]) > summary::after { transform: rotate(0deg); }
+details.fold[open] > summary { margin-bottom: 12px; }
+details.fold .quarter:first-of-type .q-title { margin-top: 0; }
+/* bank picker */
+.pick-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.pick-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card-2); text-align: left; cursor: pointer; }
+.pick-row.on { border-color: var(--accent); background: var(--accent-soft); }
+.pick-row[aria-disabled="true"] { cursor: default; }
+.pick-box { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; border: 1.5px solid var(--faint); font-weight: 800; color: var(--muted); flex: none; }
+.pick-row.on .pick-box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.pick-txt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.pick-txt small { color: var(--muted); }
+.pick-amt { font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.pick-btns { display: flex; gap: 8px; margin-top: 10px; }
+.pick-empty { text-align: center; padding: 18px; }
+.picked-line { margin-top: 4px; }
+/* the obvious open link */
+.go-open { margin: 12px 0 6px; padding: 14px; border-radius: var(--radius-sm); background: var(--accent-soft); border: 1px solid rgba(143, 179, 255, .3); }
+.go-btn { display: block; text-align: center; font-size: 1.1rem; padding: 14px; text-decoration: none; font-weight: 800; }
+a.go-btn, a.go-btn:visited { color: var(--accent-ink); }
+.go-open small { display: block; margin-top: 8px; color: var(--muted); }
+.perk-head { margin: 8px 0 0; font-size: .9rem; }

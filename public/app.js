@@ -269,10 +269,49 @@ function buildPlan() {
     { label: 'Smaller option picked to fit your direct deposit', amount: tierGap },
   ].filter((x) => x.amount > 0);
   state.plan = { start, built: today, dealsVersion: state.dealsVersion, rows, skipped, board, fall, ack: old ? old.ack : false,
+    picked: old && old.picked ? old.picked.filter((k) => rows.some((r) => r.key === k)) : [],
     seen: checkingDeals().map(keyOf) };
   save();
 }
 function rowDeal(r) { return dealByKey(r.key) || { ...r.snap, gone: true }; }
+// Banks the person chose to open. Anything already started counts as chosen.
+function isPicked(r) { const p = state.plan; return !!((p && p.picked && p.picked.includes(r.key)) || prog(r.key)[0] || state.received[r.key]); }
+function pickedView(p = state.plan) { return { ...p, rows: p.rows.filter(isPicked) }; }
+function togglePick(k) {
+  const p = state.plan; p.picked = p.picked || [];
+  const r = p.rows.find((x) => x.key === k);
+  if (r && (prog(k)[0] || state.received[k])) return toast('Already started. Use "Reset this bank" on its card to undo.');
+  p.picked = p.picked.includes(k) ? p.picked.filter((x) => x !== k) : [...p.picked, k];
+  save(); const y = window.scrollY; render(); window.scrollTo(0, y);
+}
+// Collapsible sections remember open/closed while the app is open.
+const FOLDS = {};
+function fold(id, title, sub, body, openByDefault = false) {
+  const open = FOLDS[id] ?? openByDefault;
+  return `<details class="panel fold" data-fold="${id}" ${open ? 'open' : ''}><summary class="panel-head"><h3>${title}</h3>${sub ? `<small>${sub}</small>` : ''}</summary>${body}</details>`;
+}
+// The obvious "go open it" button for a chosen bank.
+function offerLink(d) {
+  const url = d.referral_url || d.source_url; if (!url) return '';
+  const host = hostOf(url), bankSite = d.referral_url || !/doctorofcredit|nerdwallet/.test(host);
+  return `<div class="go-open"><a class="btn primary go-btn" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">Open ${esc(d.institution)} ↗</a>
+    <small>${d.referral_url ? `Our invite link on ${esc(host)}. ${esc(d.referral_note || '')}` : bankSite ? `Goes to the offer on ${esc(host)}.` : `Goes to the offer write-up on ${esc(host)}, which links to ${esc(d.institution)}'s sign-up page. Check the bonus amount matches before you apply.`}</small></div>`;
+}
+function picker(p) {
+  const rows = p.rows.slice().sort((a, b) => (a.spec - b.spec) || rowDates(a).open.localeCompare(rowDates(b).open));
+  const n = rows.filter(isPicked).length;
+  return `<section class="panel picker" aria-label="Choose your banks">
+    <div class="panel-head"><h3>Choose the banks you'll open</h3><small>${n ? `${n} of ${rows.length} chosen` : `You qualify for ${rows.length}`}</small></div>
+    <p class="small">Tap a bank to add it. Its steps, link, timeline and paycheck split show up below.</p>
+    <ul class="pick-list">${rows.map((r) => { const d = rowDeal(r), on = isPicked(r), locked = prog(r.key)[0] || state.received[r.key];
+      return `<li><button class="pick-row ${on ? 'on' : ''}" data-pick="${esc(r.key)}" aria-pressed="${on}" ${locked ? 'aria-disabled="true"' : ''}>
+        <span class="pick-box" aria-hidden="true">${on ? '✓' : '+'}</span>${avatar(d.institution)}
+        <span class="pick-txt"><b>${esc(d.institution)}${d.top_pick ? ' <span class="flag top">★ Top pick</span>' : ''}</b>
+          <small>${r.spec ? 'May return later (not counted)' : `Open week of ${fmt(rowDates(r).open)}`}${locked ? ' · started' : ''}</small></span>
+        <span class="pick-amt">${usd(d.bonus_amount)}</span></button></li>`; }).join('')}</ul>
+    ${rows.length > 1 ? `<div class="pick-btns"><button class="btn small" data-go="pick-all">Choose all</button>${n ? '<button class="btn small" data-go="pick-none">Clear</button>' : ''}</div>` : ''}
+  </section>`;
+}
 // What changed on the board since the plan was made (only after a new deals list is loaded).
 function boardChanges() {
   const p = state.plan; if (!p || !p.seen) return null;
@@ -481,7 +520,7 @@ function stepDue(r, i) {
 }
 function upNext(limit = 4) {
   const p = state.plan, out = [];
-  for (const r of p.rows) {
+  for (const r of p.rows.filter(isPicked)) {
     const st = prog(r.key), i = st.findIndex((x) => !x);
     if (i < 0 || state.received[r.key]) continue;
     const d = rowDeal(r), labels = stepsFor(d), t = reqType(d);
@@ -597,39 +636,35 @@ function plan() {
   }
   const got = p.rows.filter((r) => state.received[r.key]).reduce((t, r) => t + state.received[r.key].amount, 0);
   const pct = total ? Math.min(100, Math.round((got / total) * 100)) : 0;
-  const nextPay = p.rows.filter((r) => !state.received[r.key] && !r.spec).map((r) => ({ r, date: rowDates(r).pay })).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const nextPay = (p.rows.some(isPicked) ? p.rows.filter(isPicked) : p.rows).filter((r) => !state.received[r.key] && !r.spec).map((r) => ({ r, date: rowDates(r).pay })).sort((a, b) => a.date.localeCompare(b.date))[0];
   const qs = quarterRows(p);
   const firmN = p.rows.length - specN;
   const todo = upNext(3);
+  const pv = pickedView(p), pqs = quarterRows(pv), pickedTotal = planTotals(pv).total;
   return `    <section class="summary" aria-label="Plan summary">
       <div class="label">${me() === 'Me' ? 'Your plan' : esc(me()) + "'s plan"} · ${firmN} bank${firmN === 1 ? '' : 's'} over ${qs.length} quarter${qs.length === 1 ? '' : 's'}</div>
       <div class="amount">${usd(total)}</div>
       <div class="meta">in bonuses open to you today${spec ? `, plus <b>${usd(spec)}</b> from ${specN} offer${specN === 1 ? '' : 's'} that may return (not counted)` : ''}</div>
       <div class="meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Received so far"><i style="width:${pct}%"></i></div>
+      ${pv.rows.length ? `<div class="meta picked-line">You chose <b>${pv.rows.length}</b> bank${pv.rows.length === 1 ? '' : 's'} worth <b>${usd(pickedTotal)}</b>${planTotals(pv).spec ? ` (+${usd(planTotals(pv).spec)} that may return)` : ''}</div>` : ''}
       <div class="row"><span><b>${usd(got)}</b> received</span><span>${nextPay ? `Next payout <b>${esc(rowDeal(nextPay.r).institution)}</b> ~${fmt(nextPay.date)}` : 'All paid out'}</span></div>
       <div class="actions"><button class="btn small" data-go="banks">Change my answers</button><button class="btn small" data-go="ics">Add to my calendar</button><button class="btn small" data-go="wrap">Replay my bonus reel</button></div>
     </section>
-    ${ack}${banner}
-    <section class="panel next-panel" aria-label="Up next">
-      <div class="panel-head"><h3>Up next</h3><small>Tap the circle when it's done</small></div>
-      ${todo.length ? `<ul class="todo">${todo.map((t) => `<li>
+    ${picker(p)}
+    ${banner}${ack}
+    ${pv.rows.length ? `
+    ${fold('next', 'Up next', 'Tap the circle when it\'s done', todo.length ? `<ul class="todo">${todo.map((t) => `<li>
         <button class="check-btn" data-step="${t.i}" data-key="${esc(t.key)}" aria-label="Mark ${esc(t.label)} done for ${esc(t.d.institution)}">${CHECK}</button>
         ${avatar(t.d.institution)}
         <div class="txt"><b>${esc(t.what)}</b><small>Step ${t.i + 1} of 4 · ${esc(t.label)}</small></div>${dueChip(t.due)}</li>`).join('')}</ul>`
-        : '<p class="empty">All clear. Nothing due right now.</p>'}
-    </section>
+        : '<p class="empty">All clear. Nothing due right now.</p>', true)}
+    ${fold('steps', 'Steps for your banks', `${pv.rows.length} bank${pv.rows.length === 1 ? '' : 's'} · ${usd(pickedTotal)}`, pqs.map(([k, rows]) => { const L = quarterLabel(k); return `<section class="quarter">
+      <h2 class="q-title">${L.title} <small>${L.months} · ${rows.length} bank${rows.length === 1 ? '' : 's'} · ${usd(rows.filter((r) => !r.spec).reduce((t, r) => t + rowDeal(r).bonus_amount, 0))}</small></h2>
+      <div class="list">${rows.map(rowCard).join('')}</div></section>`; }).join(''), true)}
+    ${gantt(pv)}
+    ${fold('payouts', 'Payouts by month', `${usd(Math.max(0, pickedTotal - got))} still coming`, payoutChart(pv))}
+    ${paycheckPlan(pv)}` : '<p class="empty pick-empty">Choose at least one bank above to see its steps, sign-up link, timeline and paycheck plan.</p>'}
     ${waterfall(p)}
-    <div class="grid2">
-      <section class="panel" aria-label="Payouts by month">
-        <div class="panel-head"><h3>Payouts by month</h3><small>${usd(Math.max(0, total - got))} still coming</small></div>
-        ${payoutChart(p)}
-      </section>
-      ${paycheckPlan(p)}
-    </div>
-    ${gantt(p)}
-    ${qs.map(([k, rows]) => { const L = quarterLabel(k); return `<section class="quarter">
-      <h2 class="q-title">${L.title} <small>${L.months} · open ${rows.length} bank${rows.length === 1 ? '' : 's'} · ${usd(rows.filter((r) => !r.spec).reduce((t, r) => t + rowDeal(r).bonus_amount, 0))}</small></h2>
-      <div class="list">${rows.map(rowCard).join('')}</div></section>`; }).join('')}
     ${skippedList(p)}
     ${guide()}
     <p class="fine">Saved ${WHERE} only (back it up from Settings). Plan made ${fmtY(p.built)}. Dates are estimates from each bank's stated rules; confirm terms on the bank's page before applying.
@@ -704,16 +739,14 @@ function paycheckPlan(p) {
   const months = [...new Set(jobs.flatMap((j) => Object.keys(j.byMonth)))].sort().slice(0, 12);
   if (!months.length) return '';
   const short = jobs.some((j) => j.left > 1);
-  return `<section class="panel" aria-label="Paycheck plan">
-    <div class="panel-head"><h3>Paycheck plan</h3><small>About ${usd(state.dd)}/mo of direct deposit</small></div>
+  return fold('paycheck', 'Paycheck plan', `About ${usd(state.dd)}/mo of direct deposit`, `
     <table class="rec route"><thead><tr><th>Month</th><th>Send to</th><th class="num">Total</th></tr></thead><tbody>
     ${months.map((m) => { const parts = jobs.filter((j) => j.byMonth[m] >= 1).map((j) => ({ n: j.d.institution, a: j.byMonth[m] }));
       const t = parts.reduce((x, y) => x + y.a, 0);
       const r10 = (v) => Math.round(v / 10) * 10;
       return `<tr><td>${fmt(m + '-15', { month: 'short', year: '2-digit' })}</td><td>${parts.map((x) => `${esc(x.n)} <b>${usd(r10(x.a))}</b>`).join(' · ')}</td><td class="num">${usd(parts.reduce((a, x) => a + r10(x.a), 0))}</td></tr>`; }).join('')}
     </tbody></table>
-    <p class="small">${short ? '<span class="flag warn">Some banks don\'t fit</span> See the timeline warnings. ' : ''}Based on your paydays (${PAY[state.freq || 'monthly'].label.toLowerCase()}, ${usd(state.payPer || state.dd)} each). The rest of your pay can go wherever it goes now. Rounded to $10. Set the split in your employer's payroll site; months with an extra payday show more.</p>
-  </section>`;
+    <p class="small">${short ? '<span class="flag warn">Some banks don\'t fit</span> See the timeline warnings. ' : ''}Based on your paydays (${PAY[state.freq || 'monthly'].label.toLowerCase()}, ${usd(state.payPer || state.dd)} each). The rest of your pay can go wherever it goes now. Rounded to $10. Set the split in your employer's payroll site; months with an extra payday show more.</p>`);
 }
 function guide() {
   return `<details class="panel guide"><summary>New to bank bonuses? Read this first</summary>
@@ -740,7 +773,7 @@ function rowCard(r) {
   const n = st.filter(Boolean).length;
   const pill = rec ? `<span class="pill paid">Paid ${usd(rec.amount)}</span>` : r.spec ? '<span class="pill spec">May return</span>' : n ? `<span class="pill go">${n} of 4</span>` : '';
   const dip = d.gone ? '' : doubleDip(d);
-  const job = routing(state.plan).find((j) => j.r.key === r.key);
+  const job = routing(pickedView()).find((j) => j.r.key === r.key);
   const mo = job ? Object.values(job.byMonth) : [];
   const perMo = mo.length ? Math.ceil(mo.reduce((a, b) => a + b, 0) / mo.length / 50) * 50 : 0;
   const left = daysBetween(todayISO(), T.deadline);
@@ -753,12 +786,12 @@ function rowCard(r) {
     </div>
     <p class="facts">${t === 'direct_deposit' ? `Needs ${usd(need(d))} direct deposit within ${d.days_to_complete || 90} days` : t === 'activity' ? 'Activity requirement (see details)' : ''} ·
       ${d.expires_on ? `Offer ends ${fmt(d.expires_on)}` : 'No end date'} · Checked ${fmt(d.last_checked || todayISO())} · ${d.verified ? '<span class="flag ok">Verified</span>' : '<span class="flag warn">Not verified</span>'}</p>
-    ${d.gone || st[0] ? '' : perks(d)}
+    ${d.gone || st[0] ? '' : (d.top_pick ? `<p class="perk-head"><span class="flag top">★ Top pick</span> ${esc(d.top_pick)}</p>` : '') + offerLink(d)}
     ${d.gone && !st[0] ? `<p class="flag warn">This offer left the board. Tap "Update my plan" to replace it.</p>` : ''}
     ${r.spec && !st[0] && !rec ? `<p class="note warn-note">Today's offer ends ${fmtY(d.expires_on)}, before this bank's turn. ${esc(d.institution)} usually brings back a similar bonus, but it isn't guaranteed, so it isn't counted in your total. Drag it earlier on the timeline if you'd rather open it now.</p>` : ''}
     ${ef && ef !== 'open' && !st[0] ? `<p class="note">You're eligible again from ${fmtY(ef)}, so it's planned after that.</p>` : ''}
     <div class="timeline">
-      <div><small>Open</small><b>${st[0] ? fmt(st[0]) : 'Week of ' + fmt(T.open)}</b><span>${st[0] ? 'Opened' : d.referral_url ? 'Use the invite link above' : 'Apply from the source in "Details and source"'}</span></div>
+      <div><small>Open</small><b>${st[0] ? fmt(st[0]) : 'Week of ' + fmt(T.open)}</b><span>${st[0] ? 'Opened' : 'Use the Open button above'}</span></div>
       <div><small>${t === 'activity' ? 'Activity' : 'Deposits'}</small><b>${st[2] ? 'Done ' + fmt(st[2]) : 'Due by ' + fmt(T.deadline)}</b><span>${st[2] ? '' : st[0] ? (left >= 0 ? `${left} days left` : `<span class="late">${-left} days late</span>`) : t === 'activity' ? 'See details for what counts' : `Plan: done ~${fmt(T.doneBy)}${perMo ? `, about ${usd(perMo)}/mo` : ''}`}</span></div>
       <div><small>Payout</small><b>${rec ? fmt(rec.date) : '~' + fmt(T.pay)}</b><span>${rec ? `Safe to close after ~${fmt(T.closeAfter)}` : `About ${d.payout_days ?? 30} days after you finish (estimate)`}</span></div>
     </div>
@@ -839,9 +872,7 @@ function gantt(p) {
         </div>
       </div></div>`;
   }).join('');
-  return `<section class="panel" aria-label="Timeline">
-    <div class="panel-head"><h3>Your timeline</h3>
-      ${moved ? '<button class="btn small" data-go="reset-moves">Reset to best plan</button>' : '<small>Drag a bank to move it</small>'}</div>
+  return fold('timeline', 'Your timeline', moved ? '<button class="btn small" data-go="reset-moves">Reset to best plan</button>' : 'Drag a bank to move it', `
     <div class="gantt" style="--n:${n}">
       <div class="g-row g-head"><div class="g-name"></div><div class="g-track">${marks.join('')}</div></div>
       <div class="g-body">
@@ -850,8 +881,7 @@ function gantt(p) {
       </div>
     </div>
     <div class="legend g-legend"><span><i class="lg-best"></i>Best spot</span><span><i style="background:var(--series-1)"></i>Open + deposits</span><span><i class="lg-wait"></i>Waiting for payout</span><span><i class="lg-pay">$</i>Payout (estimate)</span></div>
-    ${p.rows.some((r) => (warn[r.key] || []).length) ? `<ul class="g-warns">${p.rows.filter((r) => (warn[r.key] || []).length).map((r) => `<li><b>${esc(rowDeal(r).institution)}:</b> ${esc(warn[r.key].join(' '))}</li>`).join('')}</ul>` : ''}
-  </section>`;
+    ${p.rows.some((r) => (warn[r.key] || []).length) ? `<ul class="g-warns">${p.rows.filter((r) => (warn[r.key] || []).length).map((r) => `<li><b>${esc(rowDeal(r).institution)}:</b> ${esc(warn[r.key].join(' '))}</li>`).join('')}</ul>` : ''}`);
 }
 function moveRow(key, s) {
   const p = state.plan, r = p.rows.find((x) => x.key === key);
@@ -1117,15 +1147,20 @@ function settings() {
 const ACTIONS = {
   'reset-moves': () => resetMoves(),
   ack: () => { state.plan.ack = true; save(); render(); },
+  'pick-all': () => { state.plan.picked = state.plan.rows.filter((r) => !r.spec).map((r) => r.key); save(); const y = scrollY; render(); scrollTo(0, y); },
+  'pick-none': () => { state.plan.picked = []; save(); const y = scrollY; render(); scrollTo(0, y); },
   discard: () => { if (!confirm('Discard this plan? Your answers stay; progress on started bonuses is kept.')) return; state.plan = null; save(); go('intro'); },
   ics: () => downloadIcs(),
   export: () => exportBackup(),
   restart: () => pickPerson('__restart'),
 };
+document.addEventListener('toggle', (e) => { const f = e.target.dataset && e.target.dataset.fold; if (f) FOLDS[f] = e.target.open; }, true);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   if (b.closest('form#add-person')) return;
+  if (b.closest('summary')) e.preventDefault();
+  if (b.dataset.pick) return togglePick(b.dataset.pick);
   if (b.dataset.go) {
     readInputs();
     if (ACTIONS[b.dataset.go]) return ACTIONS[b.dataset.go]();
@@ -1290,7 +1325,7 @@ function downloadIcs() {
   const add = (date, title, desc, uid) => ev.push(['BEGIN:VEVENT', `UID:${uid}@bank-bonus-deals.local`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${date.replace(/-/g, '')}`,
     `DTEND;VALUE=DATE:${addDays(date, 1).replace(/-/g, '')}`, `SUMMARY:${title.replace(/[,;\\]/g, ' ')}`, `DESCRIPTION:${desc.replace(/[,;\\]/g, ' ').replace(/\n/g, ' ')}`,
     'BEGIN:VALARM', 'TRIGGER:-PT15H', 'ACTION:DISPLAY', `DESCRIPTION:${title.replace(/[,;\\]/g, ' ')}`, 'END:VALARM', 'END:VEVENT'].join('\r\n'));
-  for (const r of p.rows) {
+  for (const r of p.rows.filter(isPicked)) {
     if (r.spec && !prog(r.key)[0]) continue;
     const d = rowDeal(r), st = prog(r.key), T = rowDates(r), id = r.key.replace(/[^a-z0-9-]/gi, '');
     if (!st[0]) add(T.open, `Open ${d.institution} for the ${usd(d.bonus_amount)} bonus`, `Offer source: ${safeUrl(d.source_url)}`, id + '-open');
@@ -1383,7 +1418,7 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
   const c = document.createElement('canvas'); c.id = 'sky'; c.setAttribute('aria-hidden', 'true'); document.body.prepend(c);
   const g = c.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dog = new Image(), pup = new Image(); dog.src = 'icons/dog-sun.png'; pup.src = 'icons/dog-small.png';
-  let W, H, dpr, sys = null, stars = [], shoots = [], nextShoot = performance.now() + 1200, last = 0, raf = 0;
+  let W, H, dpr, sys = null, stars = [], fly = [], prevT = 0, shoots = [], nextShoot = performance.now() + 1200, last = 0, raf = 0;
   function size() {
     dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
     c.width = W * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1393,6 +1428,9 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
       return { x: Math.random() * W, y: Math.random() * H, r: big ? Math.random() * 1.1 + 0.6 : Math.random() * 0.55 + 0.2,
         a: big ? Math.random() * 0.5 + 0.35 : Math.random() * 0.35 + 0.12, s: Math.random() * 0.0015 + 0.0004, p: Math.random() * 6.28,
         c: big && Math.random() < 0.25 ? (Math.random() < 0.5 ? '#ffe7b8' : '#c9d8ff') : '#dbe4ff' }; });
+    // Flying through space: stars come out of the middle of the screen toward you.
+    const m = Math.min(900, Math.round((W * H) / 1400));
+    fly = Array.from({ length: m }, () => newFly(Math.random()));
     // A small solar system tucked into the top corner. Planets take minutes to go round.
     const unit = Math.min(W, H) * (W < 700 ? 0.24 : 0.2);
     sys = { x: W * (W < 700 ? 0.74 : 0.8), y: H * (W < 700 ? 0.2 : 0.22), sun: W < 700 ? 36 : 52, tilt: -0.32, flat: 0.36, planets: [
@@ -1403,8 +1441,26 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
     ] };
     draw(performance.now());
   }
+  function newFly(z) {
+    const tint = Math.random();
+    return { x: (Math.random() * 2 - 1) * 1.2, y: (Math.random() * 2 - 1) * 1.2, z: Math.max(0.04, z), c: tint < 0.12 ? '255,231,184' : tint < 0.24 ? '201,216,255' : '230,236,255' };
+  }
+  function proj(f) { return [W / 2 + (f.x / f.z) * W * 0.5, H / 2 + (f.y / f.z) * H * 0.5]; }
   function draw(t) {
     g.clearRect(0, 0, W, H);
+    const dt = still ? 0 : Math.min(60, t - (prevT || t)); prevT = t;
+    const v = 0.00009 * dt; // depth travelled this frame: about 11 seconds from far away to passing you
+    for (const f of fly) {
+      const z0 = f.z; f.z -= v;
+      let [x, y] = proj(f);
+      if (f.z < 0.04 || x < -20 || x > W + 20 || y < -20 || y > H + 20) { Object.assign(f, newFly(1)); continue; }
+      const near = 1 - f.z, a = Math.min(1, near * 1.4) * 0.85, r = near * near * 2.2 + 0.25;
+      if (dt && near > 0.55) { // streak when close, like moving fast
+        const [px, py] = proj({ x: f.x, y: f.y, z: Math.min(1, z0 + v * 5) });
+        g.strokeStyle = `rgba(${f.c},${a * 0.6})`; g.lineWidth = r; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
+      }
+      g.fillStyle = `rgba(${f.c},${a})`; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+    }
     for (const s of stars) {
       g.globalAlpha = still ? s.a : s.a * (0.65 + 0.35 * Math.sin(t * s.s + s.p));
       g.fillStyle = s.c; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.283); g.fill();
