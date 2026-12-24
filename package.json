@@ -1,0 +1,13 @@
+{
+  "name": "bank-bonus-deals",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared board of bank and no-annual-fee card bonuses, plus a private tracker per person.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=22.13" },
+  "license": "UNLICENSED"
+}
