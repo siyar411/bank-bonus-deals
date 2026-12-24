@@ -353,8 +353,8 @@ let lastScreen = null;
 function render() {
   const s = state.screen;
   if (window.skyRedraw) window.skyRedraw();
-  $('.top').hidden = s === 'welcome';
-  $('.tabs').hidden = !state.plan || s === 'welcome';
+  $('.top').hidden = s === 'welcome' || s === 'wrap';
+  $('.tabs').hidden = !state.plan || s === 'welcome' || s === 'wrap';
   document.body.classList.toggle('has-tabs', !$('.tabs').hidden);
   $('#person-av').outerHTML = avatar(me()).replace('class="av ', 'id="person-av" class="av ');
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.go === s));
@@ -363,9 +363,10 @@ function render() {
     ? steps.map((x, i) => `<span class="${steps.indexOf(s) >= i ? 'on' : ''}"></span>`).join('') : '';
   $('#person').innerHTML = state.people.map((p) => `<option value="${p.id}" ${p.id === state.person ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
     + '<option value="__manage">Add or rename people…</option>';
-  const html = { welcome, intro, banks, dd, pace, plan, savings, received, deals, settings }[s]();
+  const html = { welcome, intro, banks, dd, pace, plan, wrap, savings, received, deals, settings }[s]();
   app.innerHTML = `<section class="screen screen-${s} ${s !== lastScreen ? 'enter' : ''}">${html}</section>`;
   lastScreen = s;
+  if (s === 'wrap') wrapWire();
   if (s === 'welcome') {
     const want = location.hash.slice(1);
     setTimeout(() => state.screen === 'welcome' && go(state.plan ? (TABS.includes(want) ? want : 'plan') : 'intro'), state.plan ? 1600 : 2600);
@@ -600,7 +601,15 @@ function plan() {
   const qs = quarterRows(p);
   const firmN = p.rows.length - specN;
   const todo = upNext(3);
-  return `${ack}${banner}
+  return `    <section class="summary" aria-label="Plan summary">
+      <div class="label">${me() === 'Me' ? 'Your plan' : esc(me()) + "'s plan"} · ${firmN} bank${firmN === 1 ? '' : 's'} over ${qs.length} quarter${qs.length === 1 ? '' : 's'}</div>
+      <div class="amount">${usd(total)}</div>
+      <div class="meta">in bonuses open to you today${spec ? `, plus <b>${usd(spec)}</b> from ${specN} offer${specN === 1 ? '' : 's'} that may return (not counted)` : ''}</div>
+      <div class="meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Received so far"><i style="width:${pct}%"></i></div>
+      <div class="row"><span><b>${usd(got)}</b> received</span><span>${nextPay ? `Next payout <b>${esc(rowDeal(nextPay.r).institution)}</b> ~${fmt(nextPay.date)}` : 'All paid out'}</span></div>
+      <div class="actions"><button class="btn small" data-go="banks">Change my answers</button><button class="btn small" data-go="ics">Add to my calendar</button><button class="btn small" data-go="wrap">Replay my bonus reel</button></div>
+    </section>
+    ${ack}${banner}
     <section class="panel next-panel" aria-label="Up next">
       <div class="panel-head"><h3>Up next</h3><small>Tap the circle when it's done</small></div>
       ${todo.length ? `<ul class="todo">${todo.map((t) => `<li>
@@ -608,14 +617,6 @@ function plan() {
         ${avatar(t.d.institution)}
         <div class="txt"><b>${esc(t.what)}</b><small>Step ${t.i + 1} of 4 · ${esc(t.label)}</small></div>${dueChip(t.due)}</li>`).join('')}</ul>`
         : '<p class="empty">All clear. Nothing due right now.</p>'}
-    </section>
-    <section class="summary" aria-label="Plan summary">
-      <div class="label">${me() === 'Me' ? 'Your plan' : esc(me()) + "'s plan"} · ${firmN} bank${firmN === 1 ? '' : 's'} over ${qs.length} quarter${qs.length === 1 ? '' : 's'}</div>
-      <div class="amount">${usd(total)}</div>
-      <div class="meta">in bonuses open to you today${spec ? `, plus <b>${usd(spec)}</b> from ${specN} offer${specN === 1 ? '' : 's'} that may return (not counted)` : ''}</div>
-      <div class="meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Received so far"><i style="width:${pct}%"></i></div>
-      <div class="row"><span><b>${usd(got)}</b> received</span><span>${nextPay ? `Next payout <b>${esc(rowDeal(nextPay.r).institution)}</b> ~${fmt(nextPay.date)}` : 'All paid out'}</span></div>
-      <div class="actions"><button class="btn small" data-go="banks">Change my answers</button><button class="btn small" data-go="ics">Add to my calendar</button></div>
     </section>
     ${waterfall(p)}
     <div class="grid2">
@@ -632,8 +633,55 @@ function plan() {
     ${skippedList(p)}
     ${guide()}
     <p class="fine">Saved ${WHERE} only (back it up from Settings). Plan made ${fmtY(p.built)}. Dates are estimates from each bank's stated rules; confirm terms on the bank's page before applying.
-    This app has no ads, referral or affiliate links and earns nothing from any bank.</p>`;
+    No ads. One referral link (SoFi, marked on its card): the site owner gets a bonus if you use it.</p>`;
 }
+// ---------- the bonus reel: swipe through each bonus, then land on the plan ----------
+function wrap() {
+  const p = state.plan; if (!p) return '';
+  const { total, spec, specN } = planTotals(p);
+  const rows = p.rows.filter((r) => !r.spec).map((r) => ({ r, d: rowDeal(r), T: rowDates(r) })).sort((a, b) => a.T.open.localeCompare(b.T.open));
+  const qs = quarterRows(p).length;
+  const hue = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  const slides = [
+    `<div class="w-slide w-intro"><small class="w-kick">Your bonus reel</small>
+      <h2>You qualify for<br><b>${rows.length} bonus${rows.length === 1 ? '' : 'es'}</b></h2>
+      <p>Worth <b>${usd(total)}</b> over ${qs} quarter${qs === 1 ? '' : 's'}.</p><span class="w-hint">Swipe up ↑</span></div>`,
+    ...rows.map(({ r, d, T }, i) => `<div class="w-slide w-bank" style="--h:${hue(d.institution)}">
+      <small class="w-kick">Bonus ${i + 1} of ${rows.length}${d.top_pick ? ' · <span class="flag top">★ Top pick</span>' : ''}</small>
+      ${avatar(d.institution, 'w-av')}
+      <h3>${esc(d.institution)}</h3>
+      <div class="w-amt">${usd(d.bonus_amount)}</div>
+      <p class="w-prod">${esc(shortName(d))}</p>
+      <ul class="w-facts">
+        <li><span>Open</span><b>Week of ${fmt(T.open)}</b></li>
+        ${reqType(d) === 'direct_deposit' && need(d) ? `<li><span>Do</span><b>${usd(need(d))} direct deposit in ${d.days_to_complete || 90} days</b></li>` : `<li><span>Do</span><b>${reqType(d) === 'new_money' ? `Deposit ${usd(need(d))}` : 'Meet the activity rules'}</b></li>`}
+        <li><span>Paid</span><b>~${fmt(T.pay)}</b></li>
+      </ul>
+      ${d.verified ? '' : '<small class="w-note">Not verified on the bank\'s page yet</small>'}
+    </div>`),
+    ...(spec ? [`<div class="w-slide w-spec"><small class="w-kick">Bonus round</small><h2>+${usd(spec)}</h2>
+      <p>${specN} more offer${specN === 1 ? '' : 's'} could come back later in your year. Not counted in your total.</p></div>`] : []),
+    `<div class="w-slide w-end"><small class="w-kick">Your year</small><div class="w-amt">${usd(total)}</div>
+      <p>from ${rows.length} bank${rows.length === 1 ? '' : 's'}${spec ? `, plus ${usd(spec)} that may return` : ''}</p>
+      <button class="btn primary big" data-go="plan">See my plan</button></div>`,
+  ];
+  return `<div class="w-bars" aria-hidden="true">${slides.map(() => '<i></i>').join('')}</div>
+    <button class="w-skip" data-go="plan">Skip</button>
+    <div class="w-reel" tabindex="0" aria-label="Your bonuses, one per page. Scroll or swipe to move through them.">${slides.join('')}</div>`;
+}
+function wrapWire() {
+  const reel = $('.w-reel'); if (!reel) return;
+  const bars = [...document.querySelectorAll('.w-bars i')];
+  const sync = () => { const i = Math.round(reel.scrollTop / reel.clientHeight); bars.forEach((b, j) => b.classList.toggle('on', j <= i)); };
+  reel.addEventListener('scroll', sync, { passive: true }); sync(); reel.focus({ preventScroll: true });
+  // Tap the bottom half to go forward, the top half to go back (like stories).
+  reel.addEventListener('click', (e) => {
+    if (e.target.closest('button,a')) return;
+    const dir = e.clientY > innerHeight / 2 ? 1 : -1;
+    reel.scrollBy({ top: dir * reel.clientHeight, behavior: 'smooth' });
+  });
+}
+
 // Explains every dollar between the deals on the board and your plan.
 function waterfall(p) {
   if (!p.board) return '';
@@ -1056,7 +1104,7 @@ function settings() {
       <label class="btn small">Load update file<input type="file" id="update-file" accept=".json,application/json" hidden></label>
     </section>
     <section class="panel"><div class="panel-head"><h3>About</h3></div>
-      <p class="small">No ads, referral or affiliate links; the app earns nothing from any bank. It never asks for logins, passwords, account numbers, card numbers or SSNs. Deals list each source and the date it was checked.${WEB ? ' Your answers and plan stay in your browser; this site has no accounts and no tracking.' : ''} Not financial or tax advice: offers change, so always confirm the terms on the bank's own page before you apply.</p>
+      <p class="small">No ads. One referral link: SoFi's invite link, marked on its card; the site owner gets a referral bonus if you use it. It never asks for logins, passwords, account numbers, card numbers or SSNs. Deals list each source and the date it was checked.${WEB ? ' Your answers and plan stay in your browser; this site has no accounts and no tracking.' : ''} Not financial or tax advice: offers change, so always confirm the terms on the bank's own page before you apply.</p>
     </section>
     <section class="panel danger"><div class="panel-head"><h3>Start over</h3></div>
       <p class="small">Clears ${esc(me())}'s answers, plan, progress and received list ${WHERE}. Download a backup first if you might want them.</p>
@@ -1081,7 +1129,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.go) {
     readInputs();
     if (ACTIONS[b.dataset.go]) return ACTIONS[b.dataset.go]();
-    if (b.dataset.go === 'build' || b.dataset.go === 'rebuild') { buildPlan(); return go('plan'); }
+    if (b.dataset.go === 'build' || b.dataset.go === 'rebuild') { buildPlan(); return go(state.plan.rows.length ? 'wrap' : 'plan'); }
     return go(b.dataset.go);
   }
   if (b.dataset.bank) {
