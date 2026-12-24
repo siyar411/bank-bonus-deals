@@ -1449,13 +1449,13 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
   function draw(t) {
     g.clearRect(0, 0, W, H);
     const dt = still ? 0 : Math.min(60, t - (prevT || t)); prevT = t;
-    const v = 0.00009 * dt; // depth travelled this frame: about 11 seconds from far away to passing you
+    const v = 0.000016 * dt; // slow, lo-fi drift: about a minute from far away to passing you
     for (const f of fly) {
       const z0 = f.z; f.z -= v;
       let [x, y] = proj(f);
       if (f.z < 0.04 || x < -20 || x > W + 20 || y < -20 || y > H + 20) { Object.assign(f, newFly(1)); continue; }
-      const near = 1 - f.z, a = Math.min(1, near * 1.4) * 0.85, r = near * near * 2.2 + 0.25;
-      if (dt && near > 0.55) { // streak when close, like moving fast
+      const near = 1 - f.z, a = Math.min(1, near * 1.2) * 0.7, r = near * near * 1.4 + 0.25;
+      if (false) { // streak when close, like moving fast
         const [px, py] = proj({ x: f.x, y: f.y, z: Math.min(1, z0 + v * 5) });
         g.strokeStyle = `rgba(${f.c},${a * 0.6})`; g.lineWidth = r; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
       }
