@@ -702,19 +702,15 @@ function plan() {
     No ads. One referral link (SoFi, marked on its card): the site owner gets a bonus if you use it.</p>`;
 }
 // ---------- the bonus reel: swipe through each bonus, then land on the plan ----------
-// Muted, hand-painted planet colours (retro 90s anime sci-fi feel): [light, base, dark, ring/band]
-const PLANETS = [['#f2b27a', '#c8693b', '#5a2a1c', '#f6d7a8'], ['#9fd3cf', '#3f7f86', '#15313a', '#d9efe6'], ['#f4dd9c', '#d7a94a', '#6b4a1a', '#fff0c4'],
-  ['#e39a8f', '#9b4d4a', '#3e1c22', '#f2c6b4'], ['#b8c4e6', '#5b6b8c', '#1f2740', '#e2e7f5'], ['#cbd79c', '#7c8b5a', '#2f3820', '#eef2cf'], ['#e7c1c9', '#a86c7a', '#45243a', '#f6dde2']];
-const SHIP = `<svg class="ship" viewBox="0 0 120 60" aria-hidden="true"><g>
-  <path class="flame" d="M6 30 L26 22 L26 38 Z"/>
-  <path d="M24 24 L70 18 Q104 22 114 30 Q104 38 70 42 L24 36 Z" fill="#ece3cf" stroke="#1b1712" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M40 19 L58 4 L66 18 Z M40 41 L58 56 L66 42 Z" fill="#c8693b" stroke="#1b1712" stroke-width="2.5" stroke-linejoin="round"/>
-  <path d="M78 24 Q96 26 100 30 Q96 34 78 36 Z" fill="#3f7f86" stroke="#1b1712" stroke-width="2"/>
-  <rect x="30" y="27" width="30" height="6" rx="2" fill="#c8693b"/></g></svg>`;
-function planet(i, name, size, ring) {
-  const [l, m, d, r] = PLANETS[i % PLANETS.length];
-  return `<div class="planet ${ring ? 'ringed' : ''}" style="--pl:${l};--pm:${m};--pd:${d};--pr:${r};--ps:${size}px;--tilt:${(i * 37) % 50 - 25}deg">
-    <i class="p-body"></i>${ring ? '<i class="p-ring"></i>' : ''}${name ? `<span class="p-badge">${logo(name)}</span>` : ''}</div>`;
+// Realistic planets: [light, base, dark, ring, atmosphere glow]
+const PLANETS = [['#f0907a', '#a8302a', '#2a0908', '#e6a45c', '255,140,110'], ['#c4e4ff', '#3d7bc4', '#081a35', '#cfe2f2', '130,180,255'],
+  ['#f3dfb4', '#c49a5c', '#2e1f0e', '#eadbb8', '255,220,160'], ['#b4f2e4', '#2f8f86', '#06221f', '#bfe9df', '120,230,210'],
+  ['#ddcbff', '#6d55b8', '#140d2c', '#d9ccff', '180,150,255'], ['#e2e2e2', '#8a8f99', '#18191d', '#d4d4d4', '210,215,230'], ['#d4ec9f', '#6c9a3c', '#14200a', '#e3efc0', '190,240,140']];
+function planet(i, size, opts = {}) {
+  const [l, m, d, r, a] = PLANETS[i % PLANETS.length], ring = opts.ring ?? i % 2 === 0, moon = opts.moon ?? i % 3 !== 1;
+  return `<div class="planet" style="--pl:${l};--pm:${m};--pd:${d};--pr:${r};--pa:${a};--ps:${size}px;--tilt:${-14 - (i * 7) % 16}deg;--seed:${(i * 53) % 100}">
+    ${ring ? '<i class="p-ring back"></i>' : ''}<div class="p-sphere"><i class="p-tex"></i><i class="p-shade"></i></div>${ring ? '<i class="p-ring front"></i>' : ''}
+    ${moon ? '<i class="p-moon"></i>' : ''}</div>`;
 }
 function wrap() {
   const p = state.plan; if (!p) return '';
@@ -722,14 +718,13 @@ function wrap() {
   const rows = p.rows.filter((r) => !r.spec).map((r) => ({ r, d: rowDeal(r), T: rowDates(r) })).sort((a, b) => a.T.open.localeCompare(b.T.open));
   const qs = quarterRows(p).length;
   const slides = [
-    `<div class="w-slide w-intro"><div class="w-stage">${SHIP}</div>
-      <span class="w-kick">Your route</span>
-      <h2>${rows.length} stop${rows.length === 1 ? '' : 's'}.<br><b>${usd(total)}</b> to collect.</h2>
-      <p>Over ${qs} quarter${qs === 1 ? '' : 's'}, one bank at a time.</p><span class="w-hint">Swipe up to launch ↑</span></div>`,
+    `<div class="w-slide w-intro"><span class="w-kick">[ Flight plan ]</span>
+      <h2>You qualify for<br><b>${rows.length} bonus${rows.length === 1 ? '' : 'es'}</b></h2>
+      <p>Worth <b>${usd(total)}</b> over ${qs} quarter${qs === 1 ? '' : 's'}. One stop at a time.</p><span class="w-hint">Swipe up to launch ↑</span></div>`,
     ...rows.map(({ d, T }, i) => `<div class="w-slide w-bank">
-      <div class="w-stage">${planet(i, d.institution, 210, i % 3 === 1)}${SHIP}</div>
-      <span class="w-kick">Stop ${i + 1} of ${rows.length}${d.top_pick ? ' · ★ Top pick' : ''}</span>
-      <h3>${esc(d.institution)}</h3>
+      <div class="w-stage"><div class="w-approach">${planet(i, 230)}</div>
+        <div class="w-lock"><span class="w-lock-box"></span><span class="w-lock-tag">${logo(d.institution)}<span>Target<b>${esc(d.institution)}</b></span></span></div></div>
+      <span class="w-kick">[ Stop ${i + 1} / ${rows.length} ]${d.top_pick ? ' ★ Top pick' : ''}</span>
       <div class="w-amt">${usd(d.bonus_amount)}</div>
       <ul class="w-facts">
         <li><span>Open</span><b>Week of ${fmt(T.open)}</b></li>
@@ -738,15 +733,17 @@ function wrap() {
       </ul>
       ${d.verified ? '' : '<small class="w-note">Not verified on the bank\'s page yet</small>'}
     </div>`),
-    ...(spec ? [`<div class="w-slide w-spec"><div class="w-stage">${planet(rows.length, '', 120, true)}</div><span class="w-kick">Off the map</span><h2>+${usd(spec)}</h2>
+    ...(spec ? [`<div class="w-slide w-spec"><div class="w-stage small"><div class="w-approach">${planet(rows.length, 120, { ring: false })}</div></div>
+      <span class="w-kick">[ Beyond the route ]</span><h2>+${usd(spec)}</h2>
       <p>${specN} more offer${specN === 1 ? '' : 's'} could come back later in your year. Not counted in your total.</p></div>`] : []),
-    `<div class="w-slide w-end"><span class="w-kick">Route complete</span>
-      <div class="w-route">${rows.map(({ d }, i) => planet(i, d.institution, 46, i % 3 === 1)).join('<i class="w-dash"></i>')}</div>
+    `<div class="w-slide w-end"><span class="w-kick">[ Route complete ]</span>
+      <div class="w-route">${rows.map((x, i) => planet(i, 40, { moon: false })).join('<i class="w-dash"></i>')}</div>
       <div class="w-amt">${usd(total)}</div>
       <p>from ${rows.length} bank${rows.length === 1 ? '' : 's'}${spec ? `, plus ${usd(spec)} that may return` : ''}</p>
       <button class="btn primary big" data-go="plan">See my plan</button></div>`,
   ];
-  return `<div class="w-grain" aria-hidden="true"></div><div class="w-bars" aria-hidden="true">${slides.map(() => '<i></i>').join('')}</div>
+  return `<div class="cockpit" aria-hidden="true"><i class="ck tl"></i><i class="ck tr"></i><i class="ck bl"></i><i class="ck br"></i><i class="reticle"></i></div>
+    <div class="w-bars" aria-hidden="true">${slides.map(() => '<i></i>').join('')}</div>
     <button class="w-skip" data-go="plan">Skip</button>
     <div class="w-reel" tabindex="0" aria-label="Your bonuses, one per page. Scroll or swipe to move through them.">${slides.join('')}</div>`;
 }
@@ -755,7 +752,9 @@ function wrapWire() {
   const bars = [...document.querySelectorAll('.w-bars i')];
   const slides = [...reel.querySelectorAll('.w-slide')];
   const sync = () => { const i = Math.round(reel.scrollTop / reel.clientHeight); bars.forEach((b, j) => b.classList.toggle('on', j <= i));
+    if (i !== cur) { cur = i; if (window.skyBoost && i > 0) window.skyBoost(1800); }
     slides.forEach((sl, j) => sl.classList.toggle('active', j === i)); };
+  let cur = 0;
   reel.addEventListener('scroll', sync, { passive: true }); sync(); reel.focus({ preventScroll: true });
   // Tap the bottom half to go forward, the top half to go back (like stories).
   reel.addEventListener('click', (e) => {
@@ -1471,6 +1470,7 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
   const c = document.createElement('canvas'); c.id = 'sky'; c.setAttribute('aria-hidden', 'true'); document.body.prepend(c);
   const g = c.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dog = new Image(), pup = new Image(); dog.src = 'icons/dog-sun.png'; pup.src = 'icons/dog-small.png';
+  let boostUntil = 0, boostLen = 1;
   let W, H, dpr, sys = null, stars = [], fly = [], prevT = 0, shoots = [], nextShoot = performance.now() + 1200, last = 0, raf = 0;
   function size() {
     dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
@@ -1502,14 +1502,15 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
   function draw(t) {
     g.clearRect(0, 0, W, H);
     const dt = still ? 0 : Math.min(60, t - (prevT || t)); prevT = t;
-    const v = 0.000016 * dt; // slow, lo-fi drift: about a minute from far away to passing you
+    const bk = boostUntil > t ? Math.sin(Math.PI * (1 - (boostUntil - t) / boostLen)) : 0; // 0 → 1 → 0 while jumping to the next planet
+    const v = 0.000016 * dt * (1 + bk * 40); // normally a slow drift: about a minute from far away to passing you
     for (const f of fly) {
       const z0 = f.z; f.z -= v;
       let [x, y] = proj(f);
       if (f.z < 0.04 || x < -20 || x > W + 20 || y < -20 || y > H + 20) { Object.assign(f, newFly(1)); continue; }
       const near = 1 - f.z, a = Math.min(1, near * 1.2) * 0.7, r = near * near * 1.4 + 0.25;
-      if (false) { // streak when close, like moving fast
-        const [px, py] = proj({ x: f.x, y: f.y, z: Math.min(1, z0 + v * 5) });
+      if (bk > 0.05 && near > 0.2) { // streak when close, like moving fast
+        const [px, py] = proj({ x: f.x, y: f.y, z: Math.min(1, z0 + v * 4) });
         g.strokeStyle = `rgba(${f.c},${a * 0.6})`; g.lineWidth = r; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke();
       }
       g.fillStyle = `rgba(${f.c},${a})`; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
@@ -1574,6 +1575,7 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
   }
   addEventListener('resize', size);
   window.skyRedraw = () => draw(performance.now());
+  window.skyBoost = (ms) => { if (!still) { boostLen = ms; boostUntil = performance.now() + ms; } };
   document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden && !still) raf = requestAnimationFrame(loop); });
   size();
   if (!still) raf = requestAnimationFrame(loop);
