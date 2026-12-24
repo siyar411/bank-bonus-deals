@@ -42,6 +42,11 @@ write('manifest.webmanifest', JSON.stringify(manifest, null, 2));
 for (const f of fs.readdirSync(path.join(root, 'public/icons'))) fs.copyFileSync(path.join(root, 'public/icons', f), path.join((fs.mkdirSync(path.join(out, 'icons'), { recursive: true }), out), 'icons', f));
 
 const cache = 'bbd-web-' + seed.version + '-' + Date.now().toString(36);
+// Stamp file names in the page so browsers can't keep showing an old copy.
+const v = Date.now().toString(36);
+let page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+page = page.replace(/(src|href)="(app\.js|guard\.js|local-api\.js|styles\.css)"/g, (m, a, f) => `${a}="${f}?v=${v}"`);
+fs.writeFileSync(path.join(out, 'index.html'), page);
 write('sw.js', `// Lets the site open like a phone app and work offline. Network first, so updates show up right away.
 const CACHE = '${cache}';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'guard.js', 'local-api.js', 'deals.json', 'manifest.webmanifest', 'icons/icon-192.png'];
@@ -53,10 +58,10 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then((res) => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
     return res;
-  }).catch(() => caches.match(e.request).then((r) => r || caches.match('index.html'))));
+  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html'))));
 });
 `);
 write('.nojekyll', '');
