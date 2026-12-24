@@ -1371,22 +1371,53 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
 (function sky() {
   const c = document.createElement('canvas'); c.id = 'sky'; c.setAttribute('aria-hidden', 'true'); document.body.prepend(c);
   const g = c.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W, H, dpr, stars = [], shoot = null, nextShoot = performance.now() + 4000, last = 0, raf = 0;
+  let W, H, dpr, sys = null, stars = [], shoot = null, nextShoot = performance.now() + 4000, last = 0, raf = 0;
   function size() {
     dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
     c.width = W * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.min(170, Math.round((W * H) / 9000));
-    stars = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.1 + 0.25,
-      a: Math.random() * 0.6 + 0.2, s: Math.random() * 0.0015 + 0.0004, p: Math.random() * 6.28 }));
+    // Two layers: lots of faint dust, plus fewer brighter stars.
+    const n = Math.min(420, Math.round((W * H) / 3600));
+    stars = Array.from({ length: n }, (_, i) => { const big = i % 5 === 0;
+      return { x: Math.random() * W, y: Math.random() * H, r: big ? Math.random() * 1.1 + 0.6 : Math.random() * 0.55 + 0.2,
+        a: big ? Math.random() * 0.5 + 0.35 : Math.random() * 0.35 + 0.12, s: Math.random() * 0.0015 + 0.0004, p: Math.random() * 6.28,
+        c: big && Math.random() < 0.25 ? (Math.random() < 0.5 ? '#ffe7b8' : '#c9d8ff') : '#dbe4ff' }; });
+    // A small solar system tucked into the top corner. Planets take minutes to go round.
+    const unit = Math.min(W, H) * (W < 700 ? 0.16 : 0.13);
+    sys = { x: W * (W < 700 ? 0.8 : 0.86), y: H * (W < 700 ? 0.17 : 0.13), tilt: -0.32, flat: 0.36, planets: [
+      { r: unit * 0.9, size: 1.8, col: '#b8c4d9', per: 70e3, p: 1.2 },
+      { r: unit * 1.45, size: 2.8, col: '#e9b87a', per: 140e3, p: 4.1 },
+      { r: unit * 2.1, size: 3.2, col: '#8fb3ff', per: 230e3, p: 2.3 },
+      { r: unit * 3.0, size: 4.6, col: '#d9c49a', per: 420e3, p: 5.4, ring: true },
+    ] };
     draw(performance.now());
   }
   function draw(t) {
     g.clearRect(0, 0, W, H);
     for (const s of stars) {
       g.globalAlpha = still ? s.a : s.a * (0.65 + 0.35 * Math.sin(t * s.s + s.p));
-      g.fillStyle = '#dbe4ff'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.283); g.fill();
+      g.fillStyle = s.c; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.283); g.fill();
     }
     g.globalAlpha = 1;
+    if (sys) {
+      const T = still ? 0 : t;
+      g.save(); g.translate(sys.x, sys.y); g.rotate(sys.tilt);
+      // orbits
+      g.strokeStyle = 'rgba(143,179,255,0.09)'; g.lineWidth = 1;
+      for (const pl of sys.planets) { g.beginPath(); g.ellipse(0, 0, pl.r, pl.r * sys.flat, 0, 0, 6.283); g.stroke(); }
+      // sun
+      const glow = g.createRadialGradient(0, 0, 0, 0, 0, 70);
+      glow.addColorStop(0, 'rgba(255,214,140,0.55)'); glow.addColorStop(0.18, 'rgba(255,190,110,0.22)'); glow.addColorStop(1, 'rgba(255,170,90,0)');
+      g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 70, 0, 6.283); g.fill();
+      g.fillStyle = 'rgba(255,226,170,0.9)'; g.beginPath(); g.arc(0, 0, 6, 0, 6.283); g.fill();
+      // planets (dimmer on the far side of the sun)
+      for (const pl of sys.planets) {
+        const ang = pl.p + (T / pl.per) * 6.283, x = Math.cos(ang) * pl.r, y = Math.sin(ang) * pl.r * sys.flat;
+        g.globalAlpha = y < 0 ? 0.45 : 0.8;
+        if (pl.ring) { g.strokeStyle = 'rgba(217,196,154,0.55)'; g.lineWidth = 1; g.beginPath(); g.ellipse(x, y, pl.size * 2.1, pl.size * 0.7, 0, 0, 6.283); g.stroke(); }
+        g.fillStyle = pl.col; g.beginPath(); g.arc(x, y, pl.size, 0, 6.283); g.fill();
+      }
+      g.globalAlpha = 1; g.restore();
+    }
     if (shoot) {
       const k = (t - shoot.t0) / shoot.d;
       if (k >= 1) shoot = null;
