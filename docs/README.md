@@ -12,4 +12,4 @@ send where, and a tracker for each bonus.
 - No ads, referral or affiliate links.
 - Not financial or tax advice.
 
-Deals list version 20261224.
+Deals list version 20261225.

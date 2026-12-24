@@ -1,5 +1,5 @@
 {
- "version": 20261224,
+ "version": 20261225,
  "researched_on": "2026-12-20",
  "how": "Researched 2026-12-20 for California residents: Doctor of Credit (best-bonus list of Dec 17, 2026, the California section and recent posts), NerdWallet's December 2026 bonus page, and the banks' own offer pages where they could be reached (Chase, Wells Fargo, U.S. Bank, Bank of America, Capital One and the card issuers). Deals marked not verified came from Doctor of Credit/NerdWallet only because the bank's site could not be reached from the research machine. Tiered offers are split into either/or options. Left out: business accounts, brokerage, referral-only and targeted offers, existing-customer-only offers, expired offers, and posts too old to trust.",
  "deals": [
@@ -1009,7 +1009,9 @@
    "payout_from": "requirement",
    "payout_note": "NerdWallet quoting SoFi: the first bonus arrives within 7 business days after the 25-day direct-deposit period that starts with the first qualifying DD. The $100 maintenance bonus arrives within 7 days after 90 days of direct deposit. 35 is a rough total for the first payout.",
    "excl_group": "sofi-checking",
-   "slug": "sofi-checking-savings-150-500-t150"
+   "slug": "sofi-checking-savings-150-500-t150",
+   "referral_url": "https://www.sofi.com/invite/money?gcp=6171873e-56b7-4f6f-8725-e9802f5f7474&isAliasGcp=false&siid=3a614e1b-cda1-45d8-ac53-39eb38c94fbe",
+   "referral_note": "This is the site owner's SoFi referral link: they get a referral bonus when you open an account with it ($75, $175 or $375 depending on how much you deposit). Not confirmed: whether opening through this link also gets you SoFi's $400 direct deposit bonus. Check the terms on the page it opens before you apply."
   },
   {
    "kind": "bank",
@@ -1038,7 +1040,10 @@
    "payout_from": "requirement",
    "payout_note": "NerdWallet quoting SoFi: the first bonus arrives within 7 business days after the 25-day direct-deposit period that starts with the first qualifying DD. The $100 maintenance bonus arrives within 7 days after 90 days of direct deposit. 35 is a rough total for the first payout.",
    "excl_group": "sofi-checking",
-   "slug": "sofi-checking-savings-150-500-t500"
+   "slug": "sofi-checking-savings-150-500-t500",
+   "referral_url": "https://www.sofi.com/invite/money?gcp=6171873e-56b7-4f6f-8725-e9802f5f7474&isAliasGcp=false&siid=3a614e1b-cda1-45d8-ac53-39eb38c94fbe",
+   "referral_note": "This is the site owner's SoFi referral link: they get a referral bonus when you open an account with it ($75, $175 or $375 depending on how much you deposit). Not confirmed: whether opening through this link also gets you SoFi's $400 direct deposit bonus. Check the terms on the page it opens before you apply.",
+   "top_pick": "Best overall pick: $400 for $5,000 of direct deposit within 25 days, the fastest of the big checking bonuses, plus a high-yield savings account you can keep using (SoFi advertises up to about 4.6% APY with direct deposit; not verified here, and it changes). Not the biggest single bonus: Chase pays $600 for the same $5,000, but over 90 days."
   },
   {
    "kind": "bank",

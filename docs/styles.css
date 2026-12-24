@@ -435,3 +435,11 @@ body { background: radial-gradient(1200px 600px at 80% -10%, rgba(80, 110, 200, 
 .badges li.on { border: 1px solid rgba(246, 196, 83, .45); color: var(--gold); background: var(--gold-soft); }
 .badges li span { width: 10px; text-align: center; }
 .g-name { background: #0c1120; } .g-grid .g-name { background: transparent; }
+
+/* top pick + invite link */
+.perk { margin: 10px 0 4px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid rgba(246, 196, 83, .35); background: var(--gold-soft); }
+.perk-head { margin: 0 0 10px; font-size: .9rem; }
+.perk .small { margin: 8px 0 0; color: var(--muted); }
+.flag.top { background: var(--gold); color: #05070d; font-weight: 800; }
+.btn.small { padding: 8px 14px; font-size: .9rem; display: inline-block; text-decoration: none; }
+.perk a.btn.primary, .perk a.btn.primary:visited { color: var(--accent-ink); font-weight: 700; }

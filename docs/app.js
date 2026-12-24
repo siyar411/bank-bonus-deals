@@ -705,11 +705,12 @@ function rowCard(r) {
     </div>
     <p class="facts">${t === 'direct_deposit' ? `Needs ${usd(need(d))} direct deposit within ${d.days_to_complete || 90} days` : t === 'activity' ? 'Activity requirement (see details)' : ''} ·
       ${d.expires_on ? `Offer ends ${fmt(d.expires_on)}` : 'No end date'} · Checked ${fmt(d.last_checked || todayISO())} · ${d.verified ? '<span class="flag ok">Verified</span>' : '<span class="flag warn">Not verified</span>'}</p>
+    ${d.gone || st[0] ? '' : perks(d)}
     ${d.gone && !st[0] ? `<p class="flag warn">This offer left the board. Tap "Update my plan" to replace it.</p>` : ''}
     ${r.spec && !st[0] && !rec ? `<p class="note warn-note">Today's offer ends ${fmtY(d.expires_on)}, before this bank's turn. ${esc(d.institution)} usually brings back a similar bonus, but it isn't guaranteed, so it isn't counted in your total. Drag it earlier on the timeline if you'd rather open it now.</p>` : ''}
     ${ef && ef !== 'open' && !st[0] ? `<p class="note">You're eligible again from ${fmtY(ef)}, so it's planned after that.</p>` : ''}
     <div class="timeline">
-      <div><small>Open</small><b>${st[0] ? fmt(st[0]) : 'Week of ' + fmt(T.open)}</b><span>${st[0] ? 'Opened' : 'Apply from the source in "Details and source"'}</span></div>
+      <div><small>Open</small><b>${st[0] ? fmt(st[0]) : 'Week of ' + fmt(T.open)}</b><span>${st[0] ? 'Opened' : d.referral_url ? 'Use the invite link above' : 'Apply from the source in "Details and source"'}</span></div>
       <div><small>${t === 'activity' ? 'Activity' : 'Deposits'}</small><b>${st[2] ? 'Done ' + fmt(st[2]) : 'Due by ' + fmt(T.deadline)}</b><span>${st[2] ? '' : st[0] ? (left >= 0 ? `${left} days left` : `<span class="late">${-left} days late</span>`) : t === 'activity' ? 'See details for what counts' : `Plan: done ~${fmt(T.doneBy)}${perMo ? `, about ${usd(perMo)}/mo` : ''}`}</span></div>
       <div><small>Payout</small><b>${rec ? fmt(rec.date) : '~' + fmt(T.pay)}</b><span>${rec ? `Safe to close after ~${fmt(T.closeAfter)}` : `About ${d.payout_days ?? 30} days after you finish (estimate)`}</span></div>
     </div>
@@ -873,6 +874,16 @@ function stepButtons(key, d, labels) {
     </div><p class="small">Tapping a step uses today's date. Change it here if it happened on another day; the later estimates move with it.</p></details>` : ''}`;
 }
 
+// Top pick + invite link, shown on a deal that has them (from deals.json).
+function perks(d) {
+  if (!d || (!d.top_pick && !d.referral_url)) return '';
+  return `<div class="perk">
+    ${d.top_pick ? `<p class="perk-head"><span class="flag top">★ Top pick</span> ${esc(d.top_pick)}</p>` : ''}
+    ${d.referral_url ? `<a class="btn primary small" href="${esc(safeUrl(d.referral_url))}" target="_blank" rel="noopener noreferrer">Open with our invite link ↗</a>
+      <p class="small">${esc(d.referral_note || 'This is a referral link: whoever shared it also gets a bonus when you use it.')}</p>` : ''}
+  </div>`;
+}
+
 function details(d) {
   const stale = daysBetween(d.last_checked, todayISO()) > STALE_DAYS;
   return `<details><summary>Details and source</summary>
@@ -1013,6 +1024,7 @@ function deals() {
       <p class="facts">${need(top) && ds.length === 1 ? `Needs ${usd(need(top))} ${sav ? 'deposit' : 'direct deposit'}${top.days_to_complete ? ` within ${top.days_to_complete} days` : ''} · ` : ''}${top.expires_on ? `Ends ${fmt(top.expires_on)}` : 'No end date'} · Checked ${fmt(top.last_checked)} · ${top.verified ? '<span class="flag ok">Verified</span>' : '<span class="flag warn">Not verified</span>'}</p>
       ${top.monthly_fee_note ? `<p class="small"><b>Fee:</b> ${esc(top.monthly_fee_note)}</p>` : ''}
       ${!sav && state.plan && st.f !== 'plan' ? `<div class="row-btns"><button class="btn small" data-started="${esc(keyOf(ds.find((x) => !need(x) || need(x) <= state.dd * 3) || ds[0]))}">I already started this</button></div>` : ''}
+      ${perks(top)}
       ${details(top)}
     </article>`).join('') : '<p class="empty">No deals match. Try another filter.</p>'}</div>
     ${state.hidden.length ? `<details class="skipped"><summary>Left off by the board rules (${state.hidden.length})</summary>
