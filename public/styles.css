@@ -437,7 +437,6 @@ body { background: radial-gradient(1200px 600px at 80% -10%, rgba(80, 110, 200, 
 .w-reel::-webkit-scrollbar { display: none; }
 .w-slide { height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: 70px 28px 40px; gap: 10px; position: relative; }
-.w-bank { background: radial-gradient(700px 500px at 50% 35%, hsl(var(--h) 60% 30% / .55), transparent 70%); }
 .w-intro, .w-end { background: radial-gradient(700px 500px at 50% 40%, rgba(143, 179, 255, .18), transparent 70%); }
 .w-spec { background: radial-gradient(700px 500px at 50% 40%, rgba(246, 196, 83, .14), transparent 70%); }
 .w-kick { text-transform: uppercase; letter-spacing: .18em; font-size: .75rem; font-weight: 700; color: var(--accent); }
@@ -492,3 +491,55 @@ details.fold .quarter:first-of-type .q-title { margin-top: 0; }
 a.go-btn, a.go-btn:visited { color: var(--accent-ink); }
 .go-open small { display: block; margin-top: 8px; color: var(--muted); }
 .perk-head { margin: 8px 0 0; font-size: .9rem; }
+
+/* bank logos */
+.logo { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #fff; overflow: hidden; flex: none; }
+.logo img { width: 72%; height: 72%; object-fit: contain; }
+.pick .logo.mono, .cl-row .logo { width: 34px; height: 34px; border-radius: 10px; }
+/* closed accounts question */
+.cl-list { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 8px; }
+.cl-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card-2); }
+.cl-row.on { border-color: var(--accent); }
+.cl-kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.cl-kind { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cl-kind label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+.cl-kind input { font: inherit; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+@media (min-width: 640px) { .cl-row { grid-template-columns: auto 160px 1fr; } .cl-kinds { grid-column: auto; } }
+
+/* reel: route between planets, retro anime sci-fi */
+.screen-wrap { background: linear-gradient(180deg, #0b1020 0%, #121a2e 55%, #2a1c22 100%); }
+.w-grain { position: fixed; inset: 0; z-index: 31; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.w-intro, .w-end, .w-spec, .w-bank { background: none; }
+.w-kick { display: inline-block; background: #c8693b; color: #120d0a; padding: 4px 12px; border-radius: 3px; transform: skew(-8deg); letter-spacing: .2em; }
+.w-slide h2, .w-slide h3, .w-amt { font-family: "Futura", "Avenir Next Condensed", "Trebuchet MS", system-ui, sans-serif; }
+.w-slide h3 { text-transform: uppercase; letter-spacing: .08em; }
+.w-amt { color: #f4dd9c; text-shadow: 3px 3px 0 #5a2a1c; }
+.w-slide h2 b { color: #f4dd9c; }
+.w-stage { position: relative; width: 300px; height: 230px; display: grid; place-items: center; margin-bottom: 6px; }
+.planet { position: relative; width: var(--ps); height: var(--ps); flex: none; }
+.p-body { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #120d0a;
+  background: repeating-linear-gradient(calc(var(--tilt) + 90deg), transparent 0 18%, rgba(0, 0, 0, .1) 18% 24%, transparent 24% 33%),
+    radial-gradient(circle at 34% 30%, var(--pl) 0 14%, var(--pm) 42%, var(--pd) 86%);
+  box-shadow: inset -18px -14px 0 rgba(0, 0, 0, .28), 0 0 40px color-mix(in srgb, var(--pm) 35%, transparent); }
+.p-ring { position: absolute; left: -32%; right: -32%; top: 38%; height: 26%; border-radius: 50%; border: 5px solid var(--pr); border-top-color: transparent;
+  transform: rotate(var(--tilt)); box-shadow: 0 0 0 2px #120d0a; opacity: .9; }
+.p-badge { position: absolute; right: -6%; bottom: 2%; padding: 4px; background: #ece3cf; border-radius: 16px; border: 3px solid #120d0a; box-shadow: 3px 3px 0 #120d0a; }
+.p-badge .logo, .p-badge .av { width: 52px; height: 52px; border-radius: 12px; }
+.ship { position: absolute; width: 96px; left: 50%; top: 50%; transform: translate(-50%, -50%); filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, .5)); }
+.ship .flame { fill: #f6c453; transform-origin: 26px 30px; animation: flame .18s steps(2) infinite alternate; }
+@keyframes flame { to { transform: scaleX(1.5); fill: #f2b27a; } }
+.w-intro .ship { animation: idle 2.4s ease-in-out infinite; }
+.w-bank .ship { width: 64px; left: -10%; top: 90%; opacity: 0; }
+.w-bank.active .ship { animation: arrive 1.6s cubic-bezier(.2, .8, .2, 1) forwards, idle 2.4s 1.6s ease-in-out infinite; }
+@keyframes arrive { from { left: -30%; top: 110%; opacity: 0; transform: translate(-50%, -50%) rotate(-28deg); } 25% { opacity: 1; }
+  to { left: 8%; top: 22%; opacity: 1; transform: translate(-50%, -50%) rotate(-8deg); } }
+@keyframes idle { 50% { translate: 0 -6px; } }
+.w-bank .planet { animation: spinin 1.2s ease-out both; }
+@keyframes spinin { from { transform: scale(.7) rotate(-10deg); opacity: 0; } }
+.w-route { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px 4px; max-width: 520px; margin: 10px 0 16px; }
+.w-route .p-badge { display: none; }
+.w-route .p-body { border-width: 2px; box-shadow: inset -5px -4px 0 rgba(0, 0, 0, .28); }
+.w-route .p-ring { border-width: 2px; }
+.w-dash { width: 18px; border-top: 2px dashed rgba(236, 227, 207, .5); }
+@media (prefers-reduced-motion: reduce) { .ship, .ship .flame, .w-bank .planet, .w-bank.active .ship { animation: none !important; opacity: 1; } .w-bank .ship { left: 8%; top: 22%; } }

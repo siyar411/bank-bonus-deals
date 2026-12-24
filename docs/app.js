@@ -42,7 +42,7 @@ function freshState(keep = {}) {
     deals: [], hidden: [], dealsVersion: 0, people: [], person: 1, ...keep,
     screen: 'welcome',
     haveBanks: new Set(), noBanks: false, otherBanks: '',
-    bankStatus: {},           // bank -> { s: 'open' | 'closed', closed: 'YYYY-MM' }
+    bankStatus: {},           // bank -> { open: true } and/or { checking: 'YYYY-MM', savings: 'YYYY-MM' } (month closed)
     dd: 3000, pace: 4, freq: 'monthly', payPer: 3000, cash: 0,
     dq: { q: '', f: 'all', sort: 'bonus' }, // All deals search/filter (not saved)
     progress: {},             // deal key -> [iso dates or null] x4
@@ -80,6 +80,15 @@ const groupsOf = (d) => (d.excl_group ? d.excl_group.split(',').map((g) => g.tri
 const speed = (d) => (d.days_to_complete || 90) + (d.payout_days ?? 30);
 
 // Colored initials for a bank or person (color comes from the name; no logos or brand colors).
+// Bank logos: each bank's own site icon, stored in icons/banks. Initials if a logo is missing.
+const BANK_DOMAINS = { 'chase': 'chase.com', 'bank of america': 'bankofamerica.com', 'wells fargo': 'wellsfargo.com', 'citi': 'citi.com', 'us bank': 'usbank.com',
+  'pnc': 'pnc.com', 'capital one': 'capitalone.com', 'sofi': 'sofi.com', 'fifth third': '53.com', 'bmo': 'bmo.com', 'ally': 'ally.com', 'discover': 'discover.com',
+  'barclays': 'barclaysus.com', 'marcus by goldman sachs': 'marcus.com', 'american express': 'americanexpress.com', 'charles schwab': 'schwab.com' };
+function logo(name, cls = '') {
+  const dom = Object.entries(BANK_DOMAINS).find(([k]) => norm(k) === norm(name))?.[1];
+  if (!dom) return avatar(name, cls);
+  return `<span class="logo ${cls}"><img src="icons/banks/${dom}.png" alt="" loading="lazy" onerror="this.parentNode.outerHTML=this.parentNode.dataset.fb" ></span>`.replace('<span class="logo', `<span data-fb="${esc(avatar(name, cls))}" class="logo`);
+}
 function avatar(name, cls = '') {
   let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 360;
   const ini = String(name).replace(/[^A-Za-z0-9 .]/g, '').split(/[\s.]+/).filter((w) => /^[A-Z0-9]/.test(w)).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
@@ -87,11 +96,18 @@ function avatar(name, cls = '') {
 }
 // Eligibility. Banks only pay new customers: not while you have the account, and not until a set number
 // of months after you closed one (each deal says how many; 24 if it doesn't say).
+// Older saves used { s: 'open' } or { s: 'closed', closed: 'YYYY-MM' } (that was a checking account).
+function normStatus(v) {
+  if (!v) return null;
+  if (v.s === 'open') return { open: true };
+  if (v.s === 'closed') return { checking: v.closed || todayISO().slice(0, 7) };
+  return v;
+}
 function bankStatus(inst) {
   const n = norm(inst);
   const k = Object.keys(state.bankStatus).find((b) => norm(b) === n);
-  if (k) return state.bankStatus[k];
-  if (state.otherBanks.split(',').map(norm).filter((x) => x.length >= 3).some((x) => n.includes(x) || x.includes(n))) return { s: 'open' };
+  if (k) return normStatus(state.bankStatus[k]);
+  if (state.otherBanks.split(',').map(norm).filter((x) => x.length >= 3).some((x) => n.includes(x) || x.includes(n))) return { open: true };
   return null;
 }
 function addMonths(ym, m) { let [y, mo] = ym.split('-').map(Number); mo += m; y += Math.floor((mo - 1) / 12); mo = ((mo - 1) % 12 + 12) % 12 + 1; return `${y}-${String(mo).padStart(2, '0')}`; }
@@ -99,11 +115,13 @@ function addMonths(ym, m) { let [y, mo] = ym.split('-').map(Number); mo += m; y 
 function eligibleFrom(d) {
   const st = bankStatus(d.institution);
   if (!st) return null;
-  if (st.s === 'open') return 'open';
-  const from = addMonths(st.closed || todayISO().slice(0, 7), (d.eligibility_months || 24) + 1) + '-01';
+  if (st.open) return 'open';
+  const when = reqType(d) === 'new_money' ? st.savings : st.checking; // a closed savings account doesn't block a checking bonus, and the other way round
+  if (!when) return null;
+  const from = addMonths(when, (d.eligibility_months || 24) + 1) + '-01';
   return from > todayISO() ? from : null;
 }
-const alreadyBank = (inst) => !!bankStatus(inst);
+const alreadyBank = (inst) => { const st = bankStatus(inst); return !!(st && (st.open || st.checking || st.savings)); };
 
 // Quarters: Jan-Mar, Apr-Jun, Jul-Sep, Oct-Dec. If the current quarter has under 3 weeks left,
 // those weeks count toward the next quarter, so nothing gets squeezed into the last days of December.
@@ -344,7 +362,7 @@ function save() {
   }, 250);
 }
 function restore(p) {
-  state.bankStatus = p.bankStatus || Object.fromEntries((p.haveBanks || []).map((b) => [b, { s: 'open' }]));
+  state.bankStatus = Object.fromEntries(Object.entries(p.bankStatus || Object.fromEntries((p.haveBanks || []).map((b) => [b, { s: 'open' }]))).map(([k, v]) => [k, normStatus(v)]));
   state.haveBanks = new Set(Object.keys(state.bankStatus)); state.noBanks = !!p.noBanks; state.otherBanks = p.otherBanks || '';
   state.dd = p.dd || 3000; state.pace = p.pace || 4; state.freq = PAY[p.freq] ? p.freq : 'monthly'; state.payPer = p.payPer || state.dd; state.cash = p.cash || 0;
   state.progress = p.progress || {}; state.received = p.received || {};
@@ -376,7 +394,7 @@ function celebrate() {
 }
 
 // ---------- screens ----------
-const QUESTIONS = ['banks', 'dd', 'pace'];
+const QUESTIONS = ['banks', 'closed', 'dd', 'pace'];
 const TABS = ['plan', 'savings', 'received', 'deals', 'settings'];
 function go(screen) {
   if (screen === 'home') screen = state.plan ? 'plan' : 'intro';
@@ -402,7 +420,7 @@ function render() {
     ? steps.map((x, i) => `<span class="${steps.indexOf(s) >= i ? 'on' : ''}"></span>`).join('') : '';
   $('#person').innerHTML = state.people.map((p) => `<option value="${p.id}" ${p.id === state.person ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
     + '<option value="__manage">Add or rename people…</option>';
-  const html = { welcome, intro, banks, dd, pace, plan, wrap, savings, received, deals, settings }[s]();
+  const html = { welcome, intro, banks, closed: closedQ, dd, pace, plan, wrap, savings, received, deals, settings }[s]();
   app.innerHTML = `<section class="screen screen-${s} ${s !== lastScreen ? 'enter' : ''}">${html}</section>`;
   lastScreen = s;
   if (s === 'wrap') wrapWire();
@@ -414,7 +432,7 @@ function render() {
 function qNav(name) {
   const i = QUESTIONS.indexOf(name), last = i === QUESTIONS.length - 1;
   const back = i === 0 ? (state.plan ? 'plan' : 'intro') : QUESTIONS[i - 1];
-  const block = name === 'banks' && !(Object.keys(state.bankStatus).length || state.noBanks || state.otherBanks.trim());
+  const block = name === 'banks' && !(Object.values(state.bankStatus).some((v) => v.open) || state.noBanks || state.otherBanks.trim());
   return `<div class="nav"><button class="btn" data-go="${back}">Back</button>
     <button class="btn primary" data-go="${last ? 'build' : QUESTIONS[i + 1]}" ${block ? 'disabled' : ''}>${last ? (state.plan ? 'Update my plan' : 'Build my plan') : 'Next'}</button></div>`;
 }
@@ -436,40 +454,53 @@ function intro() {
   return `<div class="hero">
     <h1 class="fade-up">Let's make some easy money.</h1>
     <div class="big-number fade-up delay"><small>Up to</small><span>${usd(total)}</span><small>in checking bonuses from ${banksN} banks right now</small></div>
-    <p class="fade-up delay2">Banks pay new customers to open a checking account and send a paycheck there for a few months. Three questions, then your plan.</p>
+    <p class="fade-up delay2">Banks pay new customers a few hundred dollars to open a checking account and send part of a paycheck there for a few months. Tell us which banks you've had and how you're paid, and we'll line up the bonuses you can get, in what order, and when each one pays out.</p>
     <button class="btn primary big fade-up delay2" data-go="banks">Get started</button>
     <p class="fine fade-up delay2">Bonuses are taxable income. Offers change often; the big banks bring back new ones all the time. Always confirm terms on the bank's page.</p>
   </div>`;
 }
 
+function bankChip(b, on, sub, attr) {
+  return `<button class="pick ${on ? 'on' : ''}" ${attr}="${esc(b)}" aria-pressed="${on}">
+    ${logo(b, 'mono')}<span>${esc(b)}<small class="st">${sub}</small></span></button>`;
+}
 function banks() {
   const onBoard = new Set(checkingDeals().concat(savingsDeals()).map((d) => norm(d.institution)));
-  const label = { open: 'Have it now', closed: 'Closed it' };
-  const chip = (b) => { const st = state.bankStatus[b];
-    return `<button class="pick ${st ? 'on ' + st.s : ''}" data-bank="${esc(b)}" aria-label="${esc(b)}: ${st ? label[st.s] : 'never had it'}. Tap to change.">
-      <span class="mono">${esc(b.replace(/[^A-Z0-9]/g, '').slice(0, 3) || b[0])}</span><span>${esc(b)}${onBoard.has(norm(b)) ? '<i class="has-bonus" title="Has a bonus now">$</i>' : ''}
-      <small class="st">${st ? label[st.s] : 'Never had it'}</small></span></button>`; };
-  const closed = Object.entries(state.bankStatus).filter(([, v]) => v.s === 'closed');
   return `<div class="q">
-    <p class="eyebrow">Question 1 of 3</p>
-    <h2>Which of these banks have you had?</h2>
-    <p class="sub">Tap once if you <b>have an account now</b>, twice if you <b>closed one</b>, a third time to clear it. Banks only pay new customers, and most make you wait 1 to 2 years after closing.</p>
-    <div class="chips-grid">${MAIN_BANKS.map(chip).join('')}</div>
+    <p class="eyebrow">Question 1 of 4</p>
+    <h2>Which banks do you have an account with now?</h2>
+    <p class="sub">Checking or savings. Banks only pay bonuses to new customers, so these are skipped for now.</p>
+    <div class="chips-grid">${MAIN_BANKS.map((b) => { const on = !!(state.bankStatus[b] && state.bankStatus[b].open);
+      return bankChip(b, on, on ? 'Have it now' : onBoard.has(norm(b)) ? 'Has a bonus now' : '&nbsp;', 'data-bank'); }).join('')}</div>
     <div class="chips-grid"><button class="pick none ${state.noBanks ? 'on' : ''}" data-bank="__none" aria-pressed="${state.noBanks}">None of these</button></div>
-    ${closed.length ? `<div class="closed-list"><h3>When did you close them?</h3>
-      ${closed.map(([b, v]) => `<label class="closed-row"><span>${esc(b)}</span><input type="month" data-closed="${esc(b)}" value="${esc(v.closed || todayISO().slice(0, 7))}" max="${todayISO().slice(0, 7)}"></label>`).join('')}
-      <p class="fine">Your best guess is fine. The plan uses each bank's own waiting period and shows when you're eligible again.</p></div>` : ''}
     <label class="field"><span>Other banks or credit unions you have now (optional)</span>
       <input id="other-banks" value="${esc(state.otherBanks)}" placeholder="e.g. Golden 1, Schools First" autocomplete="off"></label>
-    <p class="fine">Bank names only. Never type account numbers or logins here. Banks marked <i class="has-bonus">$</i> have a bonus on the board today.</p>
+    <p class="fine">Bank names only. Never type account numbers or logins here.</p>
     ${qNav('banks')}
+  </div>`;
+}
+function closedQ() {
+  const list = MAIN_BANKS.filter((b) => !(state.bankStatus[b] && state.bankStatus[b].open));
+  const row = (b) => { const v = state.bankStatus[b] || {};
+    const kind = (k, label) => `<div class="cl-kind ${v[k] ? 'on' : ''}">
+      <button class="chip-btn ${v[k] ? 'on' : ''}" data-closedkind="${k}" data-b="${esc(b)}" aria-pressed="${!!v[k]}">${label}</button>
+      ${v[k] ? `<label>Closed in <input type="month" data-closed="${esc(b)}" data-k="${k}" value="${esc(v[k])}" max="${todayISO().slice(0, 7)}"></label>` : ''}</div>`;
+    return `<li class="cl-row ${v.checking || v.savings ? 'on' : ''}">${logo(b, 'mono')}<b>${esc(b)}</b><div class="cl-kinds">${kind('checking', 'Checking')}${kind('savings', 'Savings')}</div></li>`; };
+  const any = list.some((b) => state.bankStatus[b] && (state.bankStatus[b].checking || state.bankStatus[b].savings));
+  return `<div class="q">
+    <p class="eyebrow">Question 2 of 4</p>
+    <h2>Which banks have you closed accounts with?</h2>
+    <p class="sub">Pick checking, savings or both, and roughly when you closed it. Most banks make you wait 1 to 2 years before you can get another bonus.</p>
+    <ul class="cl-list">${list.map(row).join('')}</ul>
+    <p class="fine">${any ? 'Your best guess on the month is fine. The plan shows when you can get each bonus again.' : 'Never closed any? Just tap Next.'}</p>
+    ${qNav('closed')}
   </div>`;
 }
 
 function dd() {
   const per = state.payPer || state.dd;
   return `<div class="q">
-    <p class="eyebrow">Question 2 of 3</p>
+    <p class="eyebrow">Question 3 of 4</p>
     <h2>How much direct deposit do you get?</h2>
     <p class="sub">Your take-home pay that arrives by direct deposit. We'll send part of it to one or two new banks at a time so each gets what it needs.</p>
     <h3>How often are you paid?</h3>
@@ -489,7 +520,7 @@ function pace() {
     [4, 'Most money', 'Gets the most dollars, but more to juggle at once: new logins, payroll splits and fee rules for several banks.'],
   ];
   return `<div class="q">
-    <p class="eyebrow">Question 3 of 3</p>
+    <p class="eyebrow">Question 4 of 4</p>
     <h2>How many new banks per quarter?</h2>
     <p class="sub">This does take some admin work on your side. Each bank means applying (about 15 minutes), changing your payroll split, checking the deposits and bonus land, then moving the money out later.
       <b>2 per quarter is super easy. 4 per quarter gets the most money but takes a bit more work.</b></p>
@@ -671,22 +702,35 @@ function plan() {
     No ads. One referral link (SoFi, marked on its card): the site owner gets a bonus if you use it.</p>`;
 }
 // ---------- the bonus reel: swipe through each bonus, then land on the plan ----------
+// Muted, hand-painted planet colours (retro 90s anime sci-fi feel): [light, base, dark, ring/band]
+const PLANETS = [['#f2b27a', '#c8693b', '#5a2a1c', '#f6d7a8'], ['#9fd3cf', '#3f7f86', '#15313a', '#d9efe6'], ['#f4dd9c', '#d7a94a', '#6b4a1a', '#fff0c4'],
+  ['#e39a8f', '#9b4d4a', '#3e1c22', '#f2c6b4'], ['#b8c4e6', '#5b6b8c', '#1f2740', '#e2e7f5'], ['#cbd79c', '#7c8b5a', '#2f3820', '#eef2cf'], ['#e7c1c9', '#a86c7a', '#45243a', '#f6dde2']];
+const SHIP = `<svg class="ship" viewBox="0 0 120 60" aria-hidden="true"><g>
+  <path class="flame" d="M6 30 L26 22 L26 38 Z"/>
+  <path d="M24 24 L70 18 Q104 22 114 30 Q104 38 70 42 L24 36 Z" fill="#ece3cf" stroke="#1b1712" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M40 19 L58 4 L66 18 Z M40 41 L58 56 L66 42 Z" fill="#c8693b" stroke="#1b1712" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M78 24 Q96 26 100 30 Q96 34 78 36 Z" fill="#3f7f86" stroke="#1b1712" stroke-width="2"/>
+  <rect x="30" y="27" width="30" height="6" rx="2" fill="#c8693b"/></g></svg>`;
+function planet(i, name, size, ring) {
+  const [l, m, d, r] = PLANETS[i % PLANETS.length];
+  return `<div class="planet ${ring ? 'ringed' : ''}" style="--pl:${l};--pm:${m};--pd:${d};--pr:${r};--ps:${size}px;--tilt:${(i * 37) % 50 - 25}deg">
+    <i class="p-body"></i>${ring ? '<i class="p-ring"></i>' : ''}${name ? `<span class="p-badge">${logo(name)}</span>` : ''}</div>`;
+}
 function wrap() {
   const p = state.plan; if (!p) return '';
   const { total, spec, specN } = planTotals(p);
   const rows = p.rows.filter((r) => !r.spec).map((r) => ({ r, d: rowDeal(r), T: rowDates(r) })).sort((a, b) => a.T.open.localeCompare(b.T.open));
   const qs = quarterRows(p).length;
-  const hue = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const slides = [
-    `<div class="w-slide w-intro"><small class="w-kick">Your bonus reel</small>
-      <h2>You qualify for<br><b>${rows.length} bonus${rows.length === 1 ? '' : 'es'}</b></h2>
-      <p>Worth <b>${usd(total)}</b> over ${qs} quarter${qs === 1 ? '' : 's'}.</p><span class="w-hint">Swipe up ↑</span></div>`,
-    ...rows.map(({ r, d, T }, i) => `<div class="w-slide w-bank" style="--h:${hue(d.institution)}">
-      <small class="w-kick">Bonus ${i + 1} of ${rows.length}${d.top_pick ? ' · <span class="flag top">★ Top pick</span>' : ''}</small>
-      ${avatar(d.institution, 'w-av')}
+    `<div class="w-slide w-intro"><div class="w-stage">${SHIP}</div>
+      <span class="w-kick">Your route</span>
+      <h2>${rows.length} stop${rows.length === 1 ? '' : 's'}.<br><b>${usd(total)}</b> to collect.</h2>
+      <p>Over ${qs} quarter${qs === 1 ? '' : 's'}, one bank at a time.</p><span class="w-hint">Swipe up to launch ↑</span></div>`,
+    ...rows.map(({ d, T }, i) => `<div class="w-slide w-bank">
+      <div class="w-stage">${planet(i, d.institution, 210, i % 3 === 1)}${SHIP}</div>
+      <span class="w-kick">Stop ${i + 1} of ${rows.length}${d.top_pick ? ' · ★ Top pick' : ''}</span>
       <h3>${esc(d.institution)}</h3>
       <div class="w-amt">${usd(d.bonus_amount)}</div>
-      <p class="w-prod">${esc(shortName(d))}</p>
       <ul class="w-facts">
         <li><span>Open</span><b>Week of ${fmt(T.open)}</b></li>
         ${reqType(d) === 'direct_deposit' && need(d) ? `<li><span>Do</span><b>${usd(need(d))} direct deposit in ${d.days_to_complete || 90} days</b></li>` : `<li><span>Do</span><b>${reqType(d) === 'new_money' ? `Deposit ${usd(need(d))}` : 'Meet the activity rules'}</b></li>`}
@@ -694,20 +738,24 @@ function wrap() {
       </ul>
       ${d.verified ? '' : '<small class="w-note">Not verified on the bank\'s page yet</small>'}
     </div>`),
-    ...(spec ? [`<div class="w-slide w-spec"><small class="w-kick">Bonus round</small><h2>+${usd(spec)}</h2>
+    ...(spec ? [`<div class="w-slide w-spec"><div class="w-stage">${planet(rows.length, '', 120, true)}</div><span class="w-kick">Off the map</span><h2>+${usd(spec)}</h2>
       <p>${specN} more offer${specN === 1 ? '' : 's'} could come back later in your year. Not counted in your total.</p></div>`] : []),
-    `<div class="w-slide w-end"><small class="w-kick">Your year</small><div class="w-amt">${usd(total)}</div>
+    `<div class="w-slide w-end"><span class="w-kick">Route complete</span>
+      <div class="w-route">${rows.map(({ d }, i) => planet(i, d.institution, 46, i % 3 === 1)).join('<i class="w-dash"></i>')}</div>
+      <div class="w-amt">${usd(total)}</div>
       <p>from ${rows.length} bank${rows.length === 1 ? '' : 's'}${spec ? `, plus ${usd(spec)} that may return` : ''}</p>
       <button class="btn primary big" data-go="plan">See my plan</button></div>`,
   ];
-  return `<div class="w-bars" aria-hidden="true">${slides.map(() => '<i></i>').join('')}</div>
+  return `<div class="w-grain" aria-hidden="true"></div><div class="w-bars" aria-hidden="true">${slides.map(() => '<i></i>').join('')}</div>
     <button class="w-skip" data-go="plan">Skip</button>
     <div class="w-reel" tabindex="0" aria-label="Your bonuses, one per page. Scroll or swipe to move through them.">${slides.join('')}</div>`;
 }
 function wrapWire() {
   const reel = $('.w-reel'); if (!reel) return;
   const bars = [...document.querySelectorAll('.w-bars i')];
-  const sync = () => { const i = Math.round(reel.scrollTop / reel.clientHeight); bars.forEach((b, j) => b.classList.toggle('on', j <= i)); };
+  const slides = [...reel.querySelectorAll('.w-slide')];
+  const sync = () => { const i = Math.round(reel.scrollTop / reel.clientHeight); bars.forEach((b, j) => b.classList.toggle('on', j <= i));
+    slides.forEach((sl, j) => sl.classList.toggle('active', j === i)); };
   reel.addEventListener('scroll', sync, { passive: true }); sync(); reel.focus({ preventScroll: true });
   // Tap the bottom half to go forward, the top half to go back (like stories).
   reel.addEventListener('click', (e) => {
@@ -1172,12 +1220,17 @@ document.addEventListener('click', (e) => {
     if (b.dataset.bank === '__none') { state.noBanks = !state.noBanks; state.bankStatus = {}; }
     else {
       state.noBanks = false;
-      const k = b.dataset.bank, cur = state.bankStatus[k];
-      if (!cur) state.bankStatus[k] = { s: 'open' };
-      else if (cur.s === 'open') state.bankStatus[k] = { s: 'closed', closed: todayISO().slice(0, 7) };
-      else delete state.bankStatus[k];
+      const k = b.dataset.bank, cur = state.bankStatus[k] || {};
+      if (cur.open) delete cur.open; else cur.open = true;
+      if (Object.keys(cur).length) state.bankStatus[k] = cur; else delete state.bankStatus[k];
     }
     return render();
+  }
+  if (b.dataset.closedkind) {
+    const k = b.dataset.b, kind = b.dataset.closedkind, cur = state.bankStatus[k] || {};
+    if (cur[kind]) delete cur[kind]; else cur[kind] = addMonths(todayISO().slice(0, 7), -6);
+    if (Object.keys(cur).length) state.bankStatus[k] = cur; else delete state.bankStatus[k];
+    save(); const y = scrollY; render(); scrollTo(0, y); return;
   }
   if (b.dataset.freq) { readInputs(); state.freq = b.dataset.freq; setDD(); return render(); }
   if (b.dataset.pace) { readInputs(); state.pace = +b.dataset.pace; return render(); }
@@ -1220,7 +1273,7 @@ document.addEventListener('change', async (e) => {
   const t = e.target;
   if (t.id === 'person') return pickPerson(t.value);
   if (t.id === 'dq-sort') { state.dq.sort = t.value; return render(); }
-  if (t.dataset.closed) { if (state.bankStatus[t.dataset.closed]) state.bankStatus[t.dataset.closed].closed = t.value || todayISO().slice(0, 7); return; }
+  if (t.dataset.closed) { const v = state.bankStatus[t.dataset.closed]; if (v) { v[t.dataset.k || 'checking'] = t.value || todayISO().slice(0, 7); save(); } return; }
   if (t.id === 'cash') { state.cash = Math.max(0, +t.value.replace(/[^0-9]/g, '') || 0); save(); return render(); }
   if (t.dataset.editStep) {
     const k = t.dataset.key, i = +t.dataset.editStep, v = t.value;

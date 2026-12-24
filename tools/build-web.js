@@ -39,7 +39,7 @@ manifest.description = 'A step-by-step plan for bank account sign-up bonuses. Yo
 manifest.icons = manifest.icons.map((i) => ({ ...i, src: i.src.replace(/^\//, '') }));
 write('manifest.webmanifest', JSON.stringify(manifest, null, 2));
 
-for (const f of fs.readdirSync(path.join(root, 'public/icons'))) fs.copyFileSync(path.join(root, 'public/icons', f), path.join((fs.mkdirSync(path.join(out, 'icons'), { recursive: true }), out), 'icons', f));
+fs.cpSync(path.join(root, 'public/icons'), path.join(out, 'icons'), { recursive: true });
 
 const cache = 'bbd-web-' + seed.version + '-' + Date.now().toString(36);
 // Stamp file names in the page so browsers can't keep showing an old copy.
