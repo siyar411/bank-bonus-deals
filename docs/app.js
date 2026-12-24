@@ -325,7 +325,7 @@ function celebrate() {
   const c = document.createElement('canvas'); c.className = 'confetti'; document.body.append(c);
   const dpr = devicePixelRatio || 1; c.width = innerWidth * dpr; c.height = innerHeight * dpr;
   const g = c.getContext('2d'); g.scale(dpr, dpr);
-  const cols = ['#14b8a6', '#f5b83d', '#257de0', '#f47230', '#0f766e'];
+  const cols = ['#f6c453', '#8fb3ff', '#ffffff', '#c7d2fe', '#fde68a'];
   const ps = Array.from({ length: 110 }, () => ({ x: innerWidth / 2, y: innerHeight * 0.35, vx: (Math.random() - 0.5) * 12, vy: -Math.random() * 11 - 3,
     r: Math.random() * 6 + 4, c: cols[(Math.random() * cols.length) | 0], a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3 }));
   const t0 = performance.now();
@@ -394,8 +394,8 @@ function intro() {
   const banksN = new Set(checkingDeals().map((d) => d.institution)).size;
   return `<div class="hero">
     <h1 class="fade-up">Let's make some easy money.</h1>
-    <div class="big-number fade-up delay"><small>Up to</small><span>${usd(total)}</span><small>in checking sign-up bonuses from ${banksN} major banks right now (biggest option of each offer)</small></div>
-    <p class="fade-up delay2">Big banks pay new customers to open a checking account and send their paycheck there for a few months. Your share depends on which banks you've had and how much direct deposit you get. Answer 3 quick questions and we'll spread them out over the year, a few each quarter.</p>
+    <div class="big-number fade-up delay"><small>Up to</small><span>${usd(total)}</span><small>in checking bonuses from ${banksN} banks right now</small></div>
+    <p class="fade-up delay2">Banks pay new customers to open a checking account and send a paycheck there for a few months. Three questions, then your plan.</p>
     <button class="btn primary big fade-up delay2" data-go="banks">Get started</button>
     <p class="fine fade-up delay2">Bonuses are taxable income. Offers change often; the big banks bring back new ones all the time. Always confirm terms on the bank's page.</p>
   </div>`;
@@ -606,7 +606,7 @@ function plan() {
         <button class="check-btn" data-step="${t.i}" data-key="${esc(t.key)}" aria-label="Mark ${esc(t.label)} done for ${esc(t.d.institution)}">${CHECK}</button>
         ${avatar(t.d.institution)}
         <div class="txt"><b>${esc(t.what)}</b><small>Step ${t.i + 1} of 4 · ${esc(t.label)}</small></div>${dueChip(t.due)}</li>`).join('')}</ul>`
-        : '<p class="empty">Everything is done. Nice work!</p>'}
+        : '<p class="empty">All clear. Nothing due right now.</p>'}
     </section>
     <section class="summary" aria-label="Plan summary">
       <div class="label">${me() === 'Me' ? 'Your plan' : esc(me()) + "'s plan"} · ${firmN} bank${firmN === 1 ? '' : 's'} over ${qs.length} quarter${qs.length === 1 ? '' : 's'}</div>
@@ -616,6 +616,7 @@ function plan() {
       <div class="row"><span><b>${usd(got)}</b> received</span><span>${nextPay ? `Next payout <b>${esc(rowDeal(nextPay.r).institution)}</b> ~${fmt(nextPay.date)}` : 'All paid out'}</span></div>
       <div class="actions"><button class="btn small" data-go="banks">Change my answers</button><button class="btn small" data-go="ics">Add to my calendar</button></div>
     </section>
+    ${rankPanel()}
     ${waterfall(p)}
     <div class="grid2">
       <section class="panel" aria-label="Payouts by month">
@@ -1152,7 +1153,55 @@ document.addEventListener('change', async (e) => {
     render();
   } catch (err) { toast('Could not load that file: ' + (err.message || 'not a deals file')); }
 });
+// ---------- ranks and badges ----------
+// 25 XP for each step you tick, plus 1 XP for every dollar of bonus received.
+const RANKS = [[0, 'Cadet'], [100, 'Navigator'], [400, 'Pilot'], [1000, 'Captain'], [2500, 'Commander'], [5000, 'Admiral']];
+function xp() {
+  const steps = Object.values(state.progress).reduce((t, st) => t + st.filter(Boolean).length, 0);
+  return steps * 25 + Object.values(state.received).reduce((t, x) => t + (x.amount || 0), 0);
+}
+function rankOf(v) {
+  let i = 0; while (i + 1 < RANKS.length && v >= RANKS[i + 1][0]) i++;
+  return { i, name: RANKS[i][1], from: RANKS[i][0], next: RANKS[i + 1] || null };
+}
+function badges() {
+  const st = Object.values(state.progress), rec = Object.entries(state.received);
+  const got = rec.reduce((t, [, x]) => t + (x.amount || 0), 0);
+  const opened = st.filter((x) => x[0]).length;
+  const recKinds = {}; for (const [k] of rec) { const d = dealByKey(k); if (d) (recKinds[norm(d.institution)] = recKinds[norm(d.institution)] || new Set()).add(reqType(d) === 'new_money' ? 's' : 'c'); }
+  const p = state.plan, qs = p ? quarterRows(p) : [];
+  return [
+    ['Liftoff', 'Open your first account', opened >= 1],
+    ['Paycheck split', 'Set up your first direct deposit', st.some((x) => x[1])],
+    ['First payout', 'Receive your first bonus', rec.length >= 1],
+    ['Four figures', 'Receive $1,000 in bonuses', got >= 1000],
+    ['Fleet', 'Open 5 accounts', opened >= 5],
+    ['Quarter cleared', 'Get paid by every bank in one quarter', qs.some(([, rows]) => rows.filter((r) => !r.spec).length && rows.filter((r) => !r.spec).every((r) => state.received[r.key]))],
+    ['Double dip', 'Get a checking and a savings bonus at one bank', Object.values(recKinds).some((x) => x.size === 2)],
+  ].map(([name, how, on]) => ({ name, how, on: !!on }));
+}
+function rankPanel() {
+  const v = xp(), r = rankOf(v), b = badges(), on = b.filter((x) => x.on).length;
+  const pct = r.next ? Math.round(((v - r.from) / (r.next[0] - r.from)) * 100) : 100;
+  return `<section class="panel rank" aria-label="Rank and badges">
+    <div class="rank-top"><div class="rank-name"><span class="rank-icon" aria-hidden="true">${'★'.repeat(r.i + 1)}</span><b>${r.name}</b><small>${v.toLocaleString('en-US')} XP</small></div>
+      <small>${r.next ? `${(r.next[0] - v).toLocaleString('en-US')} XP to ${r.next[1]}` : 'Top rank'}</small></div>
+    <div class="xp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to next rank"><i style="width:${pct}%"></i></div>
+    <ul class="badges" aria-label="Badges, ${on} of ${b.length}">${b.map((x) => `<li class="${x.on ? 'on' : ''}" title="${esc(x.how)}"><span aria-hidden="true">${x.on ? '✦' : '·'}</span>${esc(x.name)}</li>`).join('')}</ul>
+    <small class="xp-how">25 XP per step, plus 1 XP per dollar received.</small>
+  </section>`;
+}
+// After a change: announce a new rank or badge.
+function gameNews(beforeXP, beforeBadges) {
+  const now = rankOf(xp()), was = rankOf(beforeXP);
+  const fresh = badges().filter((x, i) => x.on && !beforeBadges[i].on);
+  if (now.i > was.i) { celebrate(); return `Rank up: ${now.name}`; }
+  if (fresh.length) return `Badge unlocked: ${fresh.map((x) => x.name).join(', ')}`;
+  return '';
+}
+
 function toggleStep(k, i, quiet) {
+  const xp0 = xp(), b0 = badges();
   const before = { p: state.progress[k] ? state.progress[k].slice() : null, r: state.received[k] ? { ...state.received[k] } : null };
   const st = state.progress[k] = prog(k).slice();
   st[i] = st[i] ? null : todayISO();
@@ -1170,8 +1219,9 @@ function toggleStep(k, i, quiet) {
     if (before.r) state.received[k] = before.r; else delete state.received[k];
     save(); const yy = window.scrollY; render(); window.scrollTo(0, yy);
   } };
-  if (st[i] && i === 3) { celebrate(); toast(`+${usd(d.bonus_amount)} from ${d.institution}! Logged in Received.`, undo); }
-  else if (st[i]) toast(`${stepsFor(d)[i]}: ${d.institution} ✓`, undo);
+  const news = st[i] ? gameNews(xp0, b0) : '';
+  if (st[i] && i === 3) { celebrate(); toast(`+${usd(d.bonus_amount)} from ${d.institution}${news ? ' · ' + news : ''}`, undo); }
+  else if (st[i]) toast(`${stepsFor(d)[i]}: ${d.institution} · +25 XP${news ? ' · ' + news : ''}`, undo);
   else toast(`Unmarked ${stepsFor(d)[i]} for ${d.institution}`, undo);
 }
 // Clears every step (and the received bonus) for one bank, with Undo.
@@ -1316,6 +1366,54 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
     if (state.plan && prof.plan && state.plan.rows.length !== prof.plan.rows.length) buildPlan();
     go('welcome');
   } catch (err) { console.error(err); app.innerHTML = '<p class="q">Could not load deals. Is the app running?</p>'; }
+})();
+// ---------- background: a quiet starfield with the odd shooting star ----------
+(function sky() {
+  const c = document.createElement('canvas'); c.id = 'sky'; c.setAttribute('aria-hidden', 'true'); document.body.prepend(c);
+  const g = c.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W, H, dpr, stars = [], shoot = null, nextShoot = performance.now() + 4000, last = 0, raf = 0;
+  function size() {
+    dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    c.width = W * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.min(170, Math.round((W * H) / 9000));
+    stars = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.1 + 0.25,
+      a: Math.random() * 0.6 + 0.2, s: Math.random() * 0.0015 + 0.0004, p: Math.random() * 6.28 }));
+    draw(performance.now());
+  }
+  function draw(t) {
+    g.clearRect(0, 0, W, H);
+    for (const s of stars) {
+      g.globalAlpha = still ? s.a : s.a * (0.65 + 0.35 * Math.sin(t * s.s + s.p));
+      g.fillStyle = '#dbe4ff'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.283); g.fill();
+    }
+    g.globalAlpha = 1;
+    if (shoot) {
+      const k = (t - shoot.t0) / shoot.d;
+      if (k >= 1) shoot = null;
+      else {
+        const x = shoot.x + shoot.vx * k, y = shoot.y + shoot.vy * k, len = 110;
+        const tx = x - (shoot.vx / shoot.m) * len, ty = y - (shoot.vy / shoot.m) * len;
+        const grad = g.createLinearGradient(x, y, tx, ty);
+        const a = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+        grad.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); grad.addColorStop(1, 'rgba(143,179,255,0)');
+        g.strokeStyle = grad; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke();
+      }
+    }
+  }
+  function loop(t) {
+    raf = requestAnimationFrame(loop);
+    if (t - last < 33) return; last = t; // about 30 frames a second is plenty
+    if (!shoot && t > nextShoot) {
+      const vx = -(260 + Math.random() * 220), vy = 140 + Math.random() * 120;
+      shoot = { x: W * (0.45 + Math.random() * 0.55), y: H * Math.random() * 0.4, vx, vy, m: Math.hypot(vx, vy), t0: t, d: 900 + Math.random() * 500 };
+      nextShoot = t + 7000 + Math.random() * 9000;
+    }
+    draw(t);
+  }
+  addEventListener('resize', size);
+  document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden && !still) raf = requestAnimationFrame(loop); });
+  size();
+  if (!still) raf = requestAnimationFrame(loop);
 })();
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.includes(h) && h !== state.screen && state.screen !== 'welcome') go(h); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

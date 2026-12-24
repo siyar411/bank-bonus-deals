@@ -383,3 +383,55 @@ a.btn { text-decoration: none; }
 @media (max-width: 480px) { .brand span { display: none; } .person select { max-width: 110px; } }
 .reset-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .reset-row .reset { color: var(--warn); font-size: .86rem; } .reset-row small { color: var(--muted); font-size: .78rem; }
+
+/* ---------- space theme (always dark): deep navy, one periwinkle accent, gold for money ---------- */
+:root {
+  --bg: #05070d; --card: rgba(16, 21, 33, .82); --card-2: rgba(255, 255, 255, .045); --ink: #e8ecf4; --muted: #8e97ab; --faint: #626b7e; --line: rgba(255, 255, 255, .08);
+  --accent: #8fb3ff; --accent-2: #c3d4ff; --accent-ink: #05070d; --accent-soft: rgba(143, 179, 255, .12);
+  --gold: #f6c453; --gold-soft: rgba(246, 196, 83, .12); --warn: #f3b65c; --warn-soft: rgba(243, 182, 92, .12); --ok: #74d6a0; --ok-soft: rgba(116, 214, 160, .12);
+  --hero-a: #0e1526; --hero-b: #090d18; --hero-ink: #e8ecf4;
+  --series-1: #338ced; --series-2: #e76624;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, .06); --shadow-lg: 0 0 0 1px rgba(143, 179, 255, .16), 0 18px 40px rgba(0, 0, 0, .5);
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+body { background: radial-gradient(1200px 600px at 80% -10%, rgba(80, 110, 200, .14), transparent 60%), var(--bg); background-attachment: fixed; }
+#sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.av { color: hsl(var(--h) 70% 82%); background: hsl(var(--h) 30% 18%); }
+.amount, .bonus, .stat span, .big-number span, .money-input input { font-variant-numeric: tabular-nums; letter-spacing: -0.045em; }
+.rank-name small, .xp-how { font-family: var(--mono); }
+.summary { background: linear-gradient(160deg, rgba(30, 42, 72, .85), rgba(10, 14, 26, .9)); border: 1px solid rgba(143, 179, 255, .18); box-shadow: var(--shadow-lg); }
+.summary::after { background: radial-gradient(closest-side, rgba(143, 179, 255, .14), transparent); }
+.summary .amount { color: #fff; }
+.summary .btn { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .1); color: var(--ink); }
+.meter { background: rgba(255, 255, 255, .08); }
+.big-number { background: linear-gradient(160deg, rgba(30, 42, 72, .9), rgba(10, 14, 26, .9)); border: 1px solid rgba(143, 179, 255, .2); }
+.btn { background: var(--card); border-color: var(--line); color: var(--ink); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.big { box-shadow: 0 0 0 1px rgba(143, 179, 255, .3), 0 0 32px rgba(143, 179, 255, .25); }
+.logo-pop img { box-shadow: 0 0 0 1px rgba(143, 179, 255, .25), 0 0 48px rgba(143, 179, 255, .3); }
+.top { background: color-mix(in srgb, var(--bg) 75%, transparent); }
+.pick, .chip-btn, .pace-opt, .card, .panel, .stat, table.rec, .skipped, .closed-list, .money-input { border: 1px solid var(--line); box-shadow: none; }
+.pick.on, .chip-btn.on, .pace-opt.on { border-color: var(--accent); }
+.card.complete { border-color: rgba(246, 196, 83, .45); }
+.tabs button.on { background: var(--accent-soft); box-shadow: none; }
+.hero h1 { font-weight: 700; letter-spacing: -0.04em; }
+.eyebrow { color: var(--accent); letter-spacing: .16em; }
+.toast { background: #e8ecf4; color: #05070d; }
+.toast button { color: #3b5bdb; }
+.step.on .tick { color: var(--accent-ink); }
+.has-bonus, .g-pay, .lg-pay { color: #05070d; }
+
+/* rank + badges */
+.rank-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.rank-name { display: flex; align-items: baseline; gap: 10px; }
+.rank-name b { font-size: 1.1rem; letter-spacing: .02em; }
+.rank-name small, .rank-top > small, .xp-how { color: var(--muted); font-size: .8rem; }
+.rank-icon { color: var(--gold); letter-spacing: 2px; font-size: .85rem; }
+.xp { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .07); margin: 10px 0 12px; overflow: hidden; }
+.xp i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--gold)); transition: width .8s cubic-bezier(.2, .8, .2, 1); }
+.badges { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.badges li { font-size: .76rem; font-weight: 700; padding: 4px 10px 4px 8px; border-radius: 999px; border: 1px dashed var(--line); color: var(--faint); display: flex; gap: 6px; align-items: center; }
+.badges li.on { border: 1px solid rgba(246, 196, 83, .45); color: var(--gold); background: var(--gold-soft); }
+.badges li span { width: 10px; text-align: center; }
+.g-name { background: #0c1120; } .g-grid .g-name { background: transparent; }
