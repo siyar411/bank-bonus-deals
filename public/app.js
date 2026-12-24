@@ -1383,7 +1383,7 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
 (function sky() {
   const c = document.createElement('canvas'); c.id = 'sky'; c.setAttribute('aria-hidden', 'true'); document.body.prepend(c);
   const g = c.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const dog = new Image(), pup = new Image(); dog.src = 'icons/dog.png'; pup.src = 'icons/dog-small.png';
+  const dog = new Image(), pup = new Image(); dog.src = 'icons/dog-sun.png'; pup.src = 'icons/dog-small.png';
   let W, H, dpr, sys = null, stars = [], shoots = [], nextShoot = performance.now() + 1200, last = 0, raf = 0;
   function size() {
     dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
@@ -1395,8 +1395,8 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
         a: big ? Math.random() * 0.5 + 0.35 : Math.random() * 0.35 + 0.12, s: Math.random() * 0.0015 + 0.0004, p: Math.random() * 6.28,
         c: big && Math.random() < 0.25 ? (Math.random() < 0.5 ? '#ffe7b8' : '#c9d8ff') : '#dbe4ff' }; });
     // A small solar system tucked into the top corner. Planets take minutes to go round.
-    const unit = Math.min(W, H) * (W < 700 ? 0.2 : 0.17);
-    sys = { x: W * (W < 700 ? 0.74 : 0.8), y: H * (W < 700 ? 0.2 : 0.22), sun: W < 700 ? 22 : 30, tilt: -0.32, flat: 0.36, planets: [
+    const unit = Math.min(W, H) * (W < 700 ? 0.24 : 0.2);
+    sys = { x: W * (W < 700 ? 0.74 : 0.8), y: H * (W < 700 ? 0.2 : 0.22), sun: W < 700 ? 36 : 52, tilt: -0.32, flat: 0.36, planets: [
       { r: unit * 0.9, size: 1.8, col: '#b8c4d9', per: 70e3, p: 1.2 },
       { r: unit * 1.45, size: 2.8, col: '#e9b87a', per: 140e3, p: 4.1 },
       { r: unit * 2.1, size: 3.2, col: '#8fb3ff', per: 230e3, p: 2.3 },
@@ -1427,23 +1427,25 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
       // the sun: a warm glow with the dog in the middle
       g.save(); g.translate(sys.x, sys.y);
       const pulse = still ? 1 : 1 + 0.04 * Math.sin(t / 1400);
-      const glow = g.createRadialGradient(0, 0, R * 0.8, 0, 0, R * 3.2 * pulse);
-      glow.addColorStop(0, 'rgba(255,205,120,0.45)'); glow.addColorStop(0.35, 'rgba(255,180,90,0.16)'); glow.addColorStop(1, 'rgba(255,170,90,0)');
-      g.fillStyle = glow; g.beginPath(); g.arc(0, 0, R * 3.2 * pulse, 0, 6.283); g.fill();
-      if (dog.complete && dog.naturalWidth) { g.globalAlpha = 0.92; g.drawImage(dog, -R, -R, R * 2, R * 2); g.globalAlpha = 1; }
+      const glow = g.createRadialGradient(0, 0, R * 0.7, 0, 0, R * 3.6 * pulse);
+      glow.addColorStop(0, 'rgba(255,214,130,0.85)'); glow.addColorStop(0.3, 'rgba(255,190,100,0.35)'); glow.addColorStop(1, 'rgba(255,170,90,0)');
+      g.fillStyle = glow; g.beginPath(); g.arc(0, 0, R * 3.6 * pulse, 0, 6.283); g.fill();
+      g.shadowColor = 'rgba(255,210,120,0.9)'; g.shadowBlur = R * 0.8;
+      if (dog.complete && dog.naturalWidth) g.drawImage(dog, -R, -R, R * 2, R * 2);
       else { g.fillStyle = 'rgba(255,226,170,0.9)'; g.beginPath(); g.arc(0, 0, R * 0.4, 0, 6.283); g.fill(); }
-      g.strokeStyle = 'rgba(255,214,140,0.7)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, R + 1, 0, 6.283); g.stroke();
+      g.shadowBlur = 0;
+      g.strokeStyle = 'rgba(255,222,150,0.95)'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, R + 1.5, 0, 6.283); g.stroke();
       g.rotate(sys.tilt); pos.filter((q) => q.y >= 0).forEach(planet); // in front of the sun
       g.restore();
     }
     for (const sh of shoots) {
       const k = (t - sh.t0) / sh.d; if (k >= 1) continue;
       const x = sh.x + sh.vx * k, y = sh.y + sh.vy * k, len = 120;
-      const tx = x - (sh.vx / sh.m) * len, ty = y - (sh.vy / sh.m) * len;
+      const tx = x - (sh.vx / sh.m) * len * 1.4, ty = y - (sh.vy / sh.m) * len * 1.4;
       const a = k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88;
       const grad = g.createLinearGradient(x, y, tx, ty);
       grad.addColorStop(0, `rgba(255,236,200,${0.85 * a})`); grad.addColorStop(1, 'rgba(143,179,255,0)');
-      g.strokeStyle = grad; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke();
+      g.strokeStyle = grad; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke();
       if (pup.complete && pup.naturalWidth) {
         const r = sh.r; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(sh.spin * k);
         g.drawImage(pup, -r, -r, r * 2, r * 2); g.restore(); g.globalAlpha = 1;
@@ -1457,7 +1459,7 @@ async function loadPeople() { state.people = await fetch('/api/people').then((r)
     if (t > nextShoot && shoots.length < 3) {
       const vx = -(320 + Math.random() * 300), vy = 160 + Math.random() * 160;
       shoots.push({ x: W * (0.3 + Math.random() * 0.75), y: H * Math.random() * 0.55, vx, vy, m: Math.hypot(vx, vy), t0: t,
-        d: 1300 + Math.random() * 700, r: 9 + Math.random() * 4, spin: (Math.random() - 0.5) * 2 });
+        d: 1300 + Math.random() * 700, r: 15 + Math.random() * 7, spin: (Math.random() - 0.5) * 2 });
       nextShoot = t + 2200 + Math.random() * 3500;
     }
     draw(t);
